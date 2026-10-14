@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Telescope.Simulator")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d7375100c7602e88c7bef8dcafecaea15e110b54")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ab1d5fa83522b1d8137fe99af3512be11806e45f")]
 [assembly: System.Reflection.AssemblyProductAttribute("Telescope.Simulator")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Telescope.Simulator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

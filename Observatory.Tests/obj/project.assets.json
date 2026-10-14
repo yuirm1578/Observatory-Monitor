@@ -394,16 +394,6 @@
           "build/net8.0/xunit.runner.visualstudio.props": {}
         }
       },
-      "Observatory.Monitor.Core/1.0.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v10.0",
-        "compile": {
-          "bin/placeholder/Observatory.Monitor.Core.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/Observatory.Monitor.Core.dll": {}
-        }
-      },
       "Telescope.Simulator/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
@@ -924,11 +914,6 @@
         "xunit.runner.visualstudio.nuspec"
       ]
     },
-    "Observatory.Monitor.Core/1.0.0": {
-      "type": "project",
-      "path": "../Observatory.Monitor.Core/Observatory.Monitor.Core.csproj",
-      "msbuildProject": "../Observatory.Monitor.Core/Observatory.Monitor.Core.csproj"
-    },
     "Telescope.Simulator/1.0.0": {
       "type": "project",
       "path": "../Telescope.Simulator/Telescope.Simulator.csproj",
@@ -938,7 +923,6 @@
   "projectFileDependencyGroups": {
     "net10.0": [
       "Microsoft.NET.Test.Sdk >= 17.14.1",
-      "Observatory.Monitor.Core >= 1.0.0",
       "Telescope.Simulator >= 1.0.0",
       "coverlet.collector >= 6.0.4",
       "xunit >= 2.9.3",
@@ -979,9 +963,6 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
-            "C:\\CYRproj\\Observatory-Monitor\\Observatory.Monitor.Core\\Observatory.Monitor.Core.csproj": {
-              "projectPath": "C:\\CYRproj\\Observatory-Monitor\\Observatory.Monitor.Core\\Observatory.Monitor.Core.csproj"
-            },
             "C:\\CYRproj\\Observatory-Monitor\\Telescope.Simulator\\Telescope.Simulator.csproj": {
               "projectPath": "C:\\CYRproj\\Observatory-Monitor\\Telescope.Simulator\\Telescope.Simulator.csproj"
             }

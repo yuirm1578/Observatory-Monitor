@@ -19,7 +19,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Observatory.Monitor.Core\Observatory.Monitor.Core.csproj" />
     <ProjectReference Include="..\Telescope.Simulator\Telescope.Simulator.csproj" />
   </ItemGroup>
 

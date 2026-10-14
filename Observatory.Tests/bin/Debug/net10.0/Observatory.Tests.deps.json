@@ -9,7 +9,6 @@
       "Observatory.Tests/1.0.0": {
         "dependencies": {
           "Microsoft.NET.Test.Sdk": "17.14.1",
-          "Observatory.Monitor.Core": "1.0.0",
           "Telescope.Simulator": "1.0.0",
           "xunit": "2.9.3"
         },
@@ -332,14 +331,6 @@
           }
         }
       },
-      "Observatory.Monitor.Core/1.0.0": {
-        "runtime": {
-          "Observatory.Monitor.Core.dll": {
-            "assemblyVersion": "1.0.0.0",
-            "fileVersion": "1.0.0.0"
-          }
-        }
-      },
       "Telescope.Simulator/1.0.0": {
         "runtime": {
           "Telescope.Simulator.dll": {
@@ -432,11 +423,6 @@
       "sha512": "sha512-yMb6vMESlSrE3Wfj7V6cjQ3S4TXdXpRqYeNEI3zsX31uTsGMJjEw6oD5F5u1cHnMptjhEECnmZSsPxB6ChZHDQ==",
       "path": "xunit.extensibility.execution/2.9.3",
       "hashPath": "xunit.extensibility.execution.2.9.3.nupkg.sha512"
-    },
-    "Observatory.Monitor.Core/1.0.0": {
-      "type": "project",
-      "serviceable": false,
-      "sha512": ""
     },
     "Telescope.Simulator/1.0.0": {
       "type": "project",

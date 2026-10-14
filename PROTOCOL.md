@@ -57,7 +57,7 @@
 DATA,TEMP=-19.8,HUM=62,WIND=3.2,ALT=45.0,AZ=180.0,STATE=TRACKING,DOME=OPEN,ILK=0
 ```
 
-| 키 | 타입 | 단위 | 범위 | 설명 |
+| 키 | 타입 | *단위* | 범위 | 설명 |
 |---|---|---|---|---|
 | `TEMP` | float | °C | -60 ~ +40 | **CCD 온도** |
 | `HUM` | int | %RH | 0 ~ 100 | 외부 습도 |
@@ -68,6 +68,7 @@ DATA,TEMP=-19.8,HUM=62,WIND=3.2,ALT=45.0,AZ=180.0,STATE=TRACKING,DOME=OPEN,ILK=0
 | `DOME` | enum | – | `OPEN` `CLOSED` `MOVING` | 돔 슬릿 상태 |
 | `ILK` | 0/1 | – | – | 안전 인터록 래치 여부 (6장) |
 
+> 쉼표로 구분된 각 항목의 키·값 앞뒤 공백은 무시한다. 값 내부의 공백(예: -19 .8)은 허용하지 않는다.
 > `TEMP`~`AZ` 다섯 개가 기본 필드이고, `STATE`·`DOME`·`ILK`는 상태 표시와 인터록 확인용 확장 필드다.
 
 **Heartbeat 규칙:** 클라이언트가 **3초간 `DATA`를 받지 못하면** 링크 단절로 간주한다 (7.3 Recovery). 시간 판단의 기준 시계는 10.2를 따른다.
