@@ -1,11 +1,30 @@
 {
   "version": 4,
   "targets": {
-    "net10.0-windows": {}
+    "net10.0-windows": {
+      "Observatory.Core/1.0.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v10.0",
+        "compile": {
+          "bin/placeholder/Observatory.Core.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/Observatory.Core.dll": {}
+        }
+      }
+    }
   },
-  "libraries": {},
+  "libraries": {
+    "Observatory.Core/1.0.0": {
+      "type": "project",
+      "path": "../Observatory.Core/Observatory.Core.csproj",
+      "msbuildProject": "../Observatory.Core/Observatory.Core.csproj"
+    }
+  },
   "projectFileDependencyGroups": {
-    "net10.0-windows": []
+    "net10.0-windows": [
+      "Observatory.Core >= 1.0.0"
+    ]
   },
   "packageFolders": {
     "C:\\Users\\notef\\.nuget\\packages\\": {},
@@ -40,7 +59,11 @@
         "net10.0-windows": {
           "framework": "net10.0-windows7.0",
           "targetAlias": "net10.0-windows",
-          "projectReferences": {}
+          "projectReferences": {
+            "C:\\CYRproj\\Observatory-Monitor\\Observatory.Core\\Observatory.Core.csproj": {
+              "projectPath": "C:\\CYRproj\\Observatory-Monitor\\Observatory.Core\\Observatory.Core.csproj"
+            }
+          }
         }
       },
       "warningProperties": {

@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="Observatory.Core.Tests/Observatory.Core.Tests.csproj" />
   <Project Path="Observatory.Core/Observatory.Core.csproj" />
+  <Project Path="Observatory.Monitor.Probe/Observatory.Monitor.Probe.csproj" />
   <Project Path="Observatory.Monitor.Wpf/Observatory.Monitor.Wpf.csproj" />
   <Project Path="Observatory.Tests/Observatory.Tests.csproj" />
   <Project Path="Telescope.Simulator/Telescope.Simulator.csproj" />

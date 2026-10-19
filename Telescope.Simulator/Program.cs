@@ -23,7 +23,7 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
-var listener = new TcpListener(IPAddress.Any, options.Port);
+var listener = new TcpListener(IPAddress.Loopback, options.Port);
 try
 {
     listener.Start();
@@ -72,6 +72,7 @@ finally
 Console.WriteLine("[sim] 종료");
 return 0;
 
+// DATA와 ACK가 같은 스트림에 동시에 쓰게됨
 static async Task RunSessionAsync(TcpClient client, DeviceModel model, CancellationToken ct)
 {
     var remote = client.Client.RemoteEndPoint;
@@ -83,19 +84,28 @@ static async Task RunSessionAsync(TcpClient client, DeviceModel model, Cancellat
         var stream = client.GetStream();
 
         // 수신 처리는 M2에서 한다. 지금은 상대가 끊었는지만 알아내려고 읽어서 버린다.
-        var drain = DrainAsync(stream, ct);
+        var drain = DrainAsync(stream, ct);  // 잔여 데이터를 끝까지 읽거나 비워내는 비동기 메서드
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1)); // DATA 주기 1초 (ICD 4장)
-        while (!drain.IsCompleted && await timer.WaitForNextTickAsync(ct))
+        while (true)
         {
+            var tick = timer.WaitForNextTickAsync(ct).AsTask();
+            if (await Task.WhenAny(tick, drain) == drain) break;   // 끊김이 먼저 오면 즉시 종료
+            if (!await tick) break;
+
             var line = model.Step().ToDataLine();
-            await stream.WriteAsync(Encoding.ASCII.GetBytes(line + "\n"), ct); // 한 줄 = 한 메시지, LF 종단
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(line + "\n"), ct);
+            //await session.SendLineAsync(line, ct); //networkStream이라 바이트로 변경
             Console.WriteLine($"TX {line}");
         }
     }
     catch (OperationCanceledException) { }
     catch (IOException) { }          // 상대가 끊음
     catch (ObjectDisposedException) { }
+    catch (Exception ex) 
+    { 
+        Console.Error.WriteLine($"[sim] 세션 오류: {ex}");
+    }
     finally
     {
         Console.WriteLine($"[sim] 접속 종료 {remote}");

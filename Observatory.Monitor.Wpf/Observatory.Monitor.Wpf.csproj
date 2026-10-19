@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Observatory.Core\Observatory.Core.csproj" />
+  </ItemGroup>
 </Project>

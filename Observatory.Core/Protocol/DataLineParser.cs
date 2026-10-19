@@ -1,6 +1,6 @@
-namespace Observatory.Core.Protocol;
 using System.Globalization;
 
+namespace Observatory.Core.Protocol;
 public static class DataLineParser
 {
     public static bool TryParse(string? line, out TelemetrySample? sample, out string? error)
