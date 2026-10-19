@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Observatory.Monitor.Wpf")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ab1d5fa83522b1d8137fe99af3512be11806e45f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+80a2271fc3c47e50bdc541d8b85c070bddc774e5")]
 [assembly: System.Reflection.AssemblyProductAttribute("Observatory.Monitor.Wpf")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Observatory.Monitor.Wpf")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

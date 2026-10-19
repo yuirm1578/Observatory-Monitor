@@ -1,4 +1,5 @@
 using Observatory.Core.Protocol;
+using System.Globalization;
 using Xunit;
 
 namespace Observatory.Core.Tests;
@@ -387,5 +388,23 @@ public class DataLineParserTests
         var chars = source.ToCharArray();
         chars[rng.Next(chars.Length)] = alphabet[rng.Next(alphabet.Length)];
         return new string(chars);
+    }
+
+    ///
+    // 로케일 예외 테스트
+    /// 
+    [Fact]
+    public void 소수점이_쉼표인_로케일에서도_파싱된다()
+    {    
+        var original = CultureInfo.CurrentCulture;
+        try    
+        {        
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");   // 소수점이 ','인 로케일        
+            Assert.Equal(GoldenSample, ParseOk(Golden));    
+        }    
+        finally    
+        {        
+            CultureInfo.CurrentCulture = original;                   // 반드시 원복
+        }
     }
 }
