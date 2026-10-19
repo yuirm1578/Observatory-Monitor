@@ -95,9 +95,9 @@ S→C  EVT,SLEW,DONE,ALT=60.0,AZ=200.0
 
 ## 진행 현황
 
-- [x] ICD 초안 (`PROTOCOL.md` v0.1) → 구현 착수용 보완 (v0.2)
-- [ ] **M0 세팅** — 솔루션·프로젝트 뼈대, 빌드 통과
-- [ ] **M1 끝에서 끝까지** — Simulator가 `DATA`를 송신하고 Monitor가 접속해 값을 표시
+- [x] ICD 초안 (`PROTOCOL.md`)
+- [x] M0: 리포 세팅, PROTOCOL.md(ICD v0.1)
+- [x] M1: 시뮬레이터 → WPF 클라이언트 end-to-end (v0.1)
 - [ ] **M2 명령·상태** — 상태 머신(ICD 5.2), `SLEW`/`TRACK`/`ABORT`/돔 명령과 `ACK`, 명령 UI, 원문 로그 기록
 - [ ] **M3 차트·임계치 알람** — LiveCharts2 실시간 차트, WARN/CRIT 알람과 이력
 - [ ] **M4 Timeout · Retry · Recovery + 인터록** — 결함 주입, 중복 ID 처리, 재접속, 인터록·FAULT, 통합 테스트 4종
@@ -123,3 +123,29 @@ S→C  EVT,SLEW,DONE,ALT=60.0,AZ=200.0
 - **코드는 공유하지 않기:** 시뮬레이터와 클라이언트는 파서를 각자 구현하고, 규격 적합성은 ICD 예제 줄을 양쪽 테스트에 똑같이 넣어 확인합니다.
 - **시간은 주입하기:** Timeout·하트비트·3σ 창·리플레이가 같은 시계 추상화(`TimeProvider`)를 쓰므로, 테스트에서 시간을 조작해 재현할 수 있고 리플레이는 로그의 시각으로 동작합니다.
 - **알람 역할 분담:** 완만한 상승은 임계치 알람, 급변은 3σ 통계 알람이 맡습니다 (PROTOCOL.md 9장).
+
+- MVVM: `ObservableObject`(PropertyChanged), `RelayCommand`(ICommand)를 직접 구현
+- 스레드: `LineReceived`/`StateChanged`가 UI 스레드에서 발생함을 `CheckAccess()`로 확인.
+  이는 Core가 `ConfigureAwait(false)`를 쓰지 않는다는 가정에 의존하므로 M4에서 재검증 예정
+- DATA 파싱: 키 기반 딕셔너리 파서, xUnit 단위 테스트 109개
+
+## M1 결과 (v0.1)
+
+시뮬레이터(TCP 5000)가 1초마다 보내는 DATA를 WPF 클라이언트가 받아
+연결 상태와 TEMP·HUM·WIND·ALT·AZ를 표시합니다.
+
+![](../Observatory-Monitor/M1연결이전.png)
+![](../Observatory-Monitor/M1Connected.png)
+![](../Observatory-Monitor/M1Faulted.png)
+
+### 실행 방법
+1. `dotnet run --project Telescope.Simulator`
+2. `Observatory.Monitor.Wpf` 실행 후 [연결] 클릭
+
+### 구조
+Observatory.Monitor.Wpf(View·ViewModel) → Observatory.Core(연결·파서) 한 방향 의존.
+Core는 WPF를 모르며, 화면 상태는 ViewModel이 이벤트를 구독해 갱신합니다.
+
+### 검증
+수동 시나리오 8개(미연결 실행, 연결 실패 복귀, 연속 클릭 방지, 시뮬레이터 종료·재연결,
+창 닫기 시 프로세스 종료, 상태 색)를 확인했습니다.
