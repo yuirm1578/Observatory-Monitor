@@ -334,7 +334,7 @@ S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
 
 \- `RESET` 회복 조건: `FAULT` 중이면 `TEMP < 0.0 °C`, `ILK=1`이면 `HUM < 85` 그리고 `WIND < 12.0`. \*\*활성인 조건이 하나라도 미회복이면\*\* `NOT\_CLEARED`이고 아무것도 해제하지 않는다.
 
-\- `OPEN\_DOME`(`ILK=0`일 때만, 아니면 `INTERLOCK`)과 `CLOSE\_DOME`(항상)은 M2 범위를 확인한 뒤 행을 추가한다.
+- `OPEN_DOME`(`FAULT`면 `FAULT`, `ILK=1`이면 `INTERLOCK`, 그 외 OK)과 `CLOSE_DOME`(항상 OK)은 결정 #11로 M2 상태 머신 범위에 포함했다. 두 명령 모두 `STATE`를 바꾸지 않는다.
 
 
 
@@ -360,6 +360,14 @@ S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
 
 7\. \*\*(추가 제안) 무응답 주입 위치\*\* — `cmd` 유형은 줄 수신 직후 폐기 (캐시·실행 없음), `ack` 유형은 실행하고 캐시에 저장한 뒤 `ACK` 송신만 생략한다. 재전송된 같은 `ID`가 오면 캐시의 `ACK`를 재송신하며, 이 재송신에도 같은 확률로 무응답을 적용한다. 구현은 M2 후반. \[ICD 11.1 근거, 위치는 결정]
 
+8. **`SLEWING`이 아닐 때 목표 도착** — 무시한다. 상태를 유지하고 Actions(EVT 포함)를 내보내지 않는다. 이유: ICD 5.2에 목표 도착 행은 `SLEWING`뿐이고, `EVT,SLEW,DONE`은 이동 완료(결정 #5)에만 의미가 있다. [결정, ICD v0.2.2 반영]
+
+9. **`FAULT` 중 장비 이상 재감지** — 상태를 유지하고 Actions를 내보내지 않는다 (`EVT,FAULT,ACTIVE` 재송신 없음). 이유: 8장의 FAULT EVT는 "FAULT 진입" 시점에만 나가고, 6장의 인터록 중복 EVT 금지와 같은 원리다. [결정, ICD v0.2.2 반영]
+
+10. **인터록 발동 시 돔 닫기** — 상태 머신은 돔 상태와 무관하게 항상 `CloseDome`을 내보내고, 돔이 이미 `CLOSED`면 `DeviceModel`이 무시한다 (6장 "이미 `CLOSED`면 생략"은 모델에서 지킨다). 이유: `DeviceSnapshot`에 돔 필드를 늘리지 않는다. [결정, 시뮬레이터 내부라 ICD 변경 없음]
+
+11. **돔 명령을 `Decide`에서 처리** — M2 상태 머신 1단계에 포함한다. `CLOSE_DOME`은 상태·`ILK`와 무관하게 OK + `CloseDome`. `OPEN_DOME`은 `FAULT`가 아니고 `ILK=0`이면 OK + `OpenDome`, `ILK=1`이면 `INTERLOCK`, `FAULT`이면 `ILK`와 무관하게 `FAULT`(결정 #2 우선순위). **`FAULT` 중 `OPEN_DOME`은 안전상 거부한다.** 7.1의 허용 조건은 `ILK=0`뿐이라 글자 그대로는 `FAULT` 중에도 허용되지만, 장비 이상 중에 돔을 여는 것은 장비 보호에 맞지 않는다. `CLOSE_DOME`은 안전 쪽 동작이므로 `FAULT` 중에도 허용한다. [결정, ICD v0.2.2 반영 (5.1·7.1)]
+
 
 
 \## 4. 구현 전에 확인할 점
@@ -379,6 +387,8 @@ S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
 \- \*\*송신 직렬화:\*\* M2에서 `ACK`/`EVT`/`DATA`가 한 스트림에 동시에 쓰이므로 단일 writer로 직렬화한다.
 
 \- \*\*ICD 미결정(14장):\*\* `TRACKING` 도착 판정은 정확히 스냅, `RESET` 시 돔은 자동으로 열지 않음. 위 결정이 확정되면 ICD v0.3 본문과 13장 변경 이력에 반영한다 ("문서를 먼저 고친 뒤 코드").
+
+- **ICD v0.2.2 반영 (2026-12-05):** 결정 #8(목표 도착은 `SLEWING`에서만 의미), 결정 #9(`FAULT` 중 재감지 시 EVT 재송신 없음), 결정 #11(`FAULT` 중 `OPEN_DOME`은 `ERR,CODE=FAULT`. 7.1 허용 상태를 "`ILK=0`이고 `FAULT` 아님"으로 고침). 셋 다 클라이언트가 받는 `EVT`·`ACK`에 영향을 주므로 ICD를 먼저 고쳤다 (PROTOCOL.md 상태 규칙 "문서를 먼저 고친 뒤 코드"). 결정 #10은 시뮬레이터 내부 구현이라 메모로 충분하다.
 
 
 
