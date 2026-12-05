@@ -1,7 +1,7 @@
 # PROTOCOL.md — Interface Control Document (ICD)
 
 **문서명:** Telescope ↔ Observatory Monitor 통신 규격
-**문서 버전:** 0.2 (초안 — 구현 착수용 보완판)
+**문서 버전:** 0.2.2 (초안 — 구현 착수용 보완판)
 **상태:** Draft — 시뮬레이터·클라이언트 구현 전에 확정하고, 이후 변경은 이 문서를 먼저 고친 뒤 코드에 반영한다.
 
 이 문서가 유일한 기준이다. `Telescope.Simulator`와 `Observatory.Monitor.Wpf`는 서로의 코드를 참조하지 않고 이 문서만 보고 구현한다.
@@ -82,7 +82,7 @@ DATA,TEMP=-19.8,HUM=62,WIND=3.2,ALT=45.0,AZ=180.0,STATE=TRACKING,DOME=OPEN,ILK=0
 | `IDLE` | 대기. 이동·추적 없음 |
 | `SLEWING` | 지정 좌표로 이동 중 |
 | `TRACKING` | 목표 추적 중 (관측 상태) |
-| `FAULT` | 장비 이상. `RESET` 전까지 이동·추적 명령 거부 |
+| `FAULT` | 장비 이상. `RESET` 전까지 이동·추적 명령과 `OPEN_DOME` 거부 |
 
 ### 5.2 상태 전이
 
@@ -112,7 +112,9 @@ DATA,TEMP=-19.8,HUM=62,WIND=3.2,ALT=45.0,AZ=180.0,STATE=TRACKING,DOME=OPEN,ILK=0
 
 - `SLEWING` 중 새 `CMD,SLEW`는 `BUSY`로 거부한다. 좌표를 바꾸려면 `ABORT` 후 재명령.
 - 이동 속도(초안): 시뮬레이터가 **최대 2 deg/s**로 선형 이동한다.
+- 목표 도착은 `SLEWING`에서만 처리한다. 다른 상태에서는 무시한다 (상태 유지, `EVT,SLEW,DONE` 송신 없음).
 - `FAULT` 중 인터록이 발동하면 `FAULT`를 유지한 채 돔 닫기·`ILK=1`만 수행한다 (6장).
+- `FAULT` 중 장비 이상이 다시 감지되면 `FAULT`를 유지하고 `EVT,FAULT,ACTIVE`를 다시 보내지 않는다 (8장).
 - `RESET`은 `FAULT`와 `ILK`를 **함께** 해제하려 시도한다. 둘 중 하나라도 회복 전이면 `NOT_CLEARED`로 거부하고 어느 것도 해제하지 않는다.
 
 ## 6. 안전 인터록
@@ -146,11 +148,13 @@ DATA,TEMP=-19.8,HUM=62,WIND=3.2,ALT=45.0,AZ=180.0,STATE=TRACKING,DOME=OPEN,ILK=0
 | `SLEW` | `ALT`, `AZ` | 지정 좌표로 이동 | `IDLE` |
 | `TRACK` | – | 현재 좌표 추적 시작 | `IDLE` |
 | `ABORT` | – | 이동·추적 중단 | `SLEWING` `TRACKING` |
-| `OPEN_DOME` | – | 돔 열기 | `ILK=0` |
+| `OPEN_DOME` | – | 돔 열기 | `ILK=0`이고 `FAULT` 아님 |
 | `CLOSE_DOME` | – | 돔 닫기 | 항상 |
 | `RESET` | – | `FAULT`/인터록 해제 (원인이 회복된 경우에만, 5.2·6장) | `FAULT` 또는 `ILK=1` |
 
 인자 범위: `ALT` 0 ~ 90, `AZ` 0 ≤ AZ < 360. 범위 밖은 `OUT_OF_RANGE`.
+
+`FAULT` 중 `OPEN_DOME`은 `FAULT`로 거부한다 (장비 이상 중에는 돔을 열지 않는다). `CLOSE_DOME`은 안전 쪽 동작이므로 `FAULT` 중에도 허용한다.
 
 ### 7.2 형식
 
@@ -208,10 +212,10 @@ EVT,<NAME>,<STATE>[,KEY=VALUE]...
 
 | 이벤트 | 예 | 발생 시점 |
 |---|---|---|
-| `SLEW` | `EVT,SLEW,DONE,ALT=60.0,AZ=200.0` | 이동 완료 |
+| `SLEW` | `EVT,SLEW,DONE,ALT=60.0,AZ=200.0` | 이동 완료 (`SLEWING`에서 도착했을 때만) |
 | `INTERLOCK` | `EVT,INTERLOCK,ACTIVE,REASON=HUM` | 인터록 발동 |
 | `INTERLOCK` | `EVT,INTERLOCK,CLEARED` | `RESET`으로 해제 |
-| `FAULT` | `EVT,FAULT,ACTIVE,REASON=CCD_OVERTEMP` | FAULT 진입 |
+| `FAULT` | `EVT,FAULT,ACTIVE,REASON=CCD_OVERTEMP` | FAULT 진입 (이미 `FAULT`면 송신 안 함) |
 
 `EVT`는 응답이 아니므로 `ACK` 없이 송신하며, 유실 시에도 다음 `DATA`의 `STATE`·`ILK`로 상태를 복구할 수 있어야 한다.
 
@@ -282,13 +286,13 @@ EVT,<NAME>,<STATE>[,KEY=VALUE]...
 
 | 동작 | 기본값 | 목적 |
 |---|---|---|
-| 명령 무응답 | 확률 **3 %** (`--drop-rate`), 유형 `--drop-mode ack\|cmd\|both` (기본 `both`) | Timeout·Retry 검증 |
+| 명령 무응답 | 확률 `--drop-rate` (**기본 0**, Retry 검증 시 `0.03` 지정), 유형 `--drop-mode ack\|cmd\|both` (기본 `both`) | Timeout·Retry 검증 |
 | CCD 온도 상승 | +0.02 °C/s (`--ccd-drift`) | 알람 검증 |
 | 시나리오 | `normal` / `storm` / `ccd-fault` (`--scenario`) | 인터록·FAULT 재현 |
 | 난수 시드 | `--seed N` | 재현 가능한 테스트 |
 
 - **무응답의 정의:** 서버가 `CMD`를 수신하고 **명령은 실행하되 `ACK`만 송신하지 않는다** (`ack`), 또는 수신 자체를 버린다 (`cmd`). 기본값 `both`는 두 유형을 50 %씩 무작위로 섞는다. 두 경우가 모두 발생해야 7.3의 중복 처리와 상태 확인 절차를 검증할 수 있고, 테스트에서는 `--drop-mode ack` 또는 `cmd`로 한 유형만 지정해 재현한다.
-- 3 %만으로는 3회 연속 실패(약 0.003 %)가 사실상 나오지 않으므로, 런타임 콘솔 명령으로 Recovery 경로를 강제한다:
+- 무응답 확률 3 %만으로는 3회 연속 실패(약 0.003 %)가 사실상 나오지 않으므로, 런타임 콘솔 명령으로 Recovery 경로를 강제한다:
 
 | 콘솔 입력 | 동작 |
 |---|---|
@@ -321,11 +325,12 @@ EVT,<NAME>,<STATE>[,KEY=VALUE]...
 | `DATA.ILK` | SafetyMonitor | `IsSafe` (의미 반대: `ILK=1` ≈ `IsSafe=false`) |
 
 ## 13. 변경 이력
-
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | 0.1 | 2026-09-28 | 초안 작성 |
 | 0.2 | 2026-10-12 | 구현 착수 전 보완 — 인터록 `STATE` 무관 발동(6장), ID 캐시 세션 단위(7.3), `FAULT` 진입·복구 조건과 `NOT_CLEARED`(5.2·9.1), 3σ 계산 창·연속 2회·용도(9.2), 시계 주입 규칙(10.2), `--drop-mode`·`spike`(11.1) |
+| 0.2.1 | 2026-10-28 | 11.1 `--drop-rate` 기본값 3 % → 0 (M2 시뮬레이터 작업 준비. 무응답 주입은 옵션으로만 켠다) |
+| 0.2.2 | 2026-12-05 | M2 상태 머신 — `FAULT` 중 `OPEN_DOME`은 `FAULT`로 거부(5.1·7.1), 목표 도착은 `SLEWING`에서만 처리(5.2·8장), `FAULT` 중 장비 이상 재감지 시 `EVT,FAULT,ACTIVE` 재송신 없음(5.2·8장) |
 
 ## 14. 미결정 사항 (구현 전 확정)
 
