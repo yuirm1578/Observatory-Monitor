@@ -2,7 +2,7 @@
 
 망원경·돔·CCD 카메라·기상 센서로 구성된 가상 관측 장비를 TCP로 모니터링하고 제어하는 WPF 클라이언트, 그리고 그 장비를 대신하는 시뮬레이터.
 
-> **상태:** 구현 착수 전 — ICD([`PROTOCOL.md`](PROTOCOL.md) v0.2)를 먼저 확정했고, 구현은 아래 [진행 현황](#진행-현황)의 마일스톤 순서로 진행합니다.
+> **상태:** M1 완료(`v0.1`), M2 진행 중 — 시뮬레이터 상태 머신(ICD 5.2)과 명령 검증까지 구현했습니다. ICD는 [`PROTOCOL.md`](PROTOCOL.md) v0.2.2이며, 구현은 아래 [진행 현황](#진행-현황)의 마일스톤 순서로 진행합니다.
 
 ## 왜 만들었나
 
@@ -13,11 +13,15 @@
 ## 구성
 
 ```
-PROTOCOL.md                ← ICD: 통신 규격 (먼저 작성, 유일한 기준)
-Telescope.Simulator/       ← 콘솔, TCP 서버 — 장비 대역 + 결함 주입 도구
-Observatory.Monitor.Core/  ← 파서, 명령 클라이언트(Timeout·Retry), 알람 엔진, 로그·리플레이 (UI 의존 없음)
-Observatory.Monitor.Wpf/   ← WPF/MVVM 클라이언트 (View·ViewModel만)
-Observatory.Tests/         ← 단위·통합 테스트 (xUnit)
+PROTOCOL.md                  ← ICD: 통신 규격 (먼저 작성, 유일한 기준)
+docs/m2-icd-notes.md         ← M2 작업용 ICD 해석·결정 기록
+Telescope.Simulator/         ← 콘솔, TCP 서버 — 장비 대역 + 결함 주입 도구, 상태 머신
+Telescope.Simulator.Tests/   ← 시뮬레이터 상태 머신·명령 검증 테스트 (xUnit)
+Observatory.Core/            ← 클라이언트 공통 로직: 연결·DATA 파서 (이후 명령 클라이언트, 알람 엔진, 로그·리플레이). UI 의존 없음
+Observatory.Core.Tests/      ← DATA 파서 테스트 (xUnit)
+Observatory.Monitor.Wpf/     ← WPF/MVVM 클라이언트 (View·ViewModel만)
+Observatory.Monitor.Probe/   ← Core 연결을 콘솔에서 확인하는 도구
+Observatory.Tests/           ← 통합 테스트 자리 (M4에서 채움)
 ```
 
 ```
@@ -73,16 +77,17 @@ S→C  EVT,SLEW,DONE,ALT=60.0,AZ=200.0
 
 전체 규격(메시지 형식, 상태 전이, 인터록, 알람, 로그 형식)은 [`PROTOCOL.md`](PROTOCOL.md)를 참고하세요. 개념·명명은 ASCOM 인터페이스를 참고했으며, 대응표는 PROTOCOL.md 12장에 있습니다. (이 프로젝트의 전송 방식은 Alpaca REST가 아니라 TCP 라인 프로토콜입니다.)
 
-## 기술 스택 (예정)
+## 기술 스택
 
-| 구분          | 사용                                                                               |
-| ------------- | ---------------------------------------------------------------------------------- |
-| 언어 / 런타임 | C# / .NET                                                                          |
-| 클라이언트    | WPF, MVVM (CommunityToolkit.Mvvm)                                                  |
-| 차트          | LiveCharts2                                                                        |
-| 통신          | TCP (`System.Net.Sockets`)                                                         |
-| 테스트        | xUnit — 단위 테스트, 시뮬레이터를 같은 프로세스에서 띄우는 통합 테스트             |
-| 시간          | `TimeProvider` 주입 — Timeout·하트비트·3σ·리플레이를 테스트에서 시간 조작으로 검증 |
+| 구분          | 사용                                                                                          | 상태      |
+| ------------- | --------------------------------------------------------------------------------------------- | --------- |
+| 언어 / 런타임 | C# / .NET 10                                                                                  | 사용 중   |
+| 클라이언트    | WPF, MVVM (`ObservableObject`·`RelayCommand` 직접 구현)                                       | 사용 중   |
+| 통신          | TCP (`System.Net.Sockets`)                                                                    | 사용 중   |
+| 테스트        | xUnit 단위 테스트                                                                             | 사용 중   |
+| 테스트        | 시뮬레이터를 같은 프로세스에서 띄우는 통합 테스트                                             | M4 예정   |
+| 차트          | LiveCharts2                                                                                   | M3 예정   |
+| 시간          | `TimeProvider` 주입 — Timeout·하트비트·3σ·리플레이를 테스트에서 시간 조작으로 검증            | M4 예정   |
 
 ## 실행 방법
 
@@ -99,16 +104,25 @@ S→C  EVT,SLEW,DONE,ALT=60.0,AZ=200.0
 - [x] M0: 리포 세팅, PROTOCOL.md(ICD v0.1)
 - [x] M1: 시뮬레이터 → WPF 클라이언트 end-to-end (v0.1)
 - [ ] **M2 명령·상태** — 상태 머신(ICD 5.2), `SLEW`/`TRACK`/`ABORT`/돔 명령과 `ACK`, 명령 UI, 원문 로그 기록
+  - [x] 시뮬레이터 상태 전이 테이블(명령·이벤트)과 명령 검증 순서
+  - [ ] 시뮬레이터 Session·송신 직렬화, SLEW 이동과 `EVT,SLEW,DONE`
+  - [ ] 클라이언트 명령 전송·ACK 매칭, 원문 로그, 명령 UI
 - [ ] **M3 차트·임계치 알람** — LiveCharts2 실시간 차트, WARN/CRIT 알람과 이력
 - [ ] **M4 Timeout · Retry · Recovery + 인터록** — 결함 주입, 중복 ID 처리, 재접속, 인터록·FAULT, 통합 테스트 4종
 - [ ] **M5 리플레이 · 3σ** — 로그 리플레이(×1 → ×5/×10), 통계 알람과 관리도
 - [ ] **M6 마감** — 스크린샷·GIF, 5분 시연 시나리오, `v1.0`
 - [ ] (선택) ASCOM Alpaca(HTTP REST) 어댑터 — 이 프로젝트의 전송 방식은 TCP 라인 프로토콜이고, Alpaca는 이후 어댑터로 얹을 계획입니다
 
-## 테스트 (예정)
+## 테스트
 
-- **단위:** PROTOCOL.md의 예제 줄을 양쪽 파서에 같은 문자열로 넣는 골든 샘플 테스트, 상태 전이 표 한 줄 = 테스트 한 케이스, 알람 히스테리시스·3σ 경계 케이스
-- **통합** (시뮬레이터를 같은 프로세스에서 임의 포트로 띄움):
+현재 xUnit 단위 테스트 312개 (DATA 파서 108, 시뮬레이터 상태 머신·명령 검증 204):
+
+```
+dotnet test ObservatoryMonitor.slnx
+```
+
+- **단위:** PROTOCOL.md의 예제 줄을 양쪽 파서에 같은 문자열로 넣는 골든 샘플 테스트, 상태 전이 표 한 줄 = 테스트 한 케이스(구현 테이블에서 생성하지 않고 ICD 표를 보고 손으로 옮김), 오류 검증 순서, 알람 히스테리시스·3σ 경계 케이스(M3·M5 예정)
+- **통합** (M4 예정, 시뮬레이터를 같은 프로세스에서 임의 포트로 띄움):
   1. `drop 1.0` → 3회 시도 후 `FAILED(TIMEOUT)`
   2. ACK만 유실(`--drop-mode ack`) → 명령이 중복 실행되지 않음
   3. `hang` → 링크 단절 감지, 재접속, 상태 동기화
@@ -127,16 +141,17 @@ S→C  EVT,SLEW,DONE,ALT=60.0,AZ=200.0
 - MVVM: `ObservableObject`(PropertyChanged), `RelayCommand`(ICommand)를 직접 구현
 - 스레드: `LineReceived`/`StateChanged`가 UI 스레드에서 발생함을 `CheckAccess()`로 확인.
   이는 Core가 `ConfigureAwait(false)`를 쓰지 않는다는 가정에 의존하므로 M4에서 재검증 예정
-- DATA 파싱: 키 기반 딕셔너리 파서, xUnit 단위 테스트 109개
+- DATA 파싱: 키 기반 딕셔너리 파서, xUnit 단위 테스트 108개
+- 상태 머신: 소켓·시간과 무관한 순수 함수. ICD 5.2 표 한 줄 = 테이블 한 줄로 옮기고, 부수효과는 실행하지 않고 Action 값으로 돌려줌. ICD에 없는 조합의 처리는 [`docs/m2-icd-notes.md`](docs/m2-icd-notes.md)에 결정 번호로 기록
 
 ## M1 결과 (v0.1)
 
 시뮬레이터(TCP 5000)가 1초마다 보내는 DATA를 WPF 클라이언트가 받아
 연결 상태와 TEMP·HUM·WIND·ALT·AZ를 표시합니다.
 
-![](../Observatory-Monitor/M1연결이전.png)
-![](../Observatory-Monitor/M1Connected.png)
-![](../Observatory-Monitor/M1Faulted.png)
+![연결 이전](M1연결이전.png)
+![연결됨](M1Connected.png)
+![연결 실패](M1Faulted.png)
 
 ### 실행 방법
 1. `dotnet run --project Telescope.Simulator`
