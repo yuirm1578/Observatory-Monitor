@@ -368,6 +368,8 @@ S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
 
 11. **돔 명령을 `Decide`에서 처리** — M2 상태 머신 1단계에 포함한다. `CLOSE_DOME`은 상태·`ILK`와 무관하게 OK + `CloseDome`. `OPEN_DOME`은 `FAULT`가 아니고 `ILK=0`이면 OK + `OpenDome`, `ILK=1`이면 `INTERLOCK`, `FAULT`이면 `ILK`와 무관하게 `FAULT`(결정 #2 우선순위). **`FAULT` 중 `OPEN_DOME`은 안전상 거부한다.** 7.1의 허용 조건은 `ILK=0`뿐이라 글자 그대로는 `FAULT` 중에도 허용되지만, 장비 이상 중에 돔을 여는 것은 장비 보호에 맞지 않는다. `CLOSE_DOME`은 안전 쪽 동작이므로 `FAULT` 중에도 허용한다. [결정, ICD v0.2.2 반영 (5.1·7.1)]
 
+12. **`SLEW` 인자 숫자 형식** — `ALT`/`AZ`는 부호와 `.` 소수점만 허용하는 10진수로 파싱한다 (`InvariantCulture`). 공백, `,` 소수점, 지수 표기(`1e1`), `NaN`/`Infinity`는 `INVALID_ARG`다. `-0`은 0으로 받는다. 인자 검사는 인자가 있는 `SLEW`에만 하고, 다른 명령에 붙어 온 키와 `ID`는 모르는 키로 무시한다. 이유: ICD 3장이 숫자를 "`.` 소수점의 10진수"로, 모르는 키는 무시하도록 정하고 있어 이 해석은 ICD 범위 안이다. [ICD 3장 해석, 결정. ICD 변경 없음]
+
 
 
 \## 4. 구현 전에 확인할 점
