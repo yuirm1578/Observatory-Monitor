@@ -4,5 +4,6 @@
   <Project Path="Observatory.Monitor.Probe/Observatory.Monitor.Probe.csproj" />
   <Project Path="Observatory.Monitor.Wpf/Observatory.Monitor.Wpf.csproj" />
   <Project Path="Observatory.Tests/Observatory.Tests.csproj" />
+  <Project Path="Telescope.Simulator.Tests/Telescope.Simulator.Tests.csproj" Id="e1d4ec08-3c61-4771-a97d-1ccc179735f1" />
   <Project Path="Telescope.Simulator/Telescope.Simulator.csproj" />
 </Solution>
