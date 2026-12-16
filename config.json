@@ -1,0 +1,13 @@
+{
+  "wrs_path": 115,
+  "wrs_row": 35,
+  "crs": "EPSG:32652",
+  "crop_center_utm": [358316, 4029475],
+  "crop_size_px": 1000,
+  "bands": [4, 5],
+  "geo_band": 5,
+  "distort": { "rotation_deg": 1.5, "shift_x_px": 8, "shift_y_px": -6, "center_px": 499.5 },
+  "points": { "grid_cols": 5, "grid_rows": 6, "margin_px": 50, "gcp": 20, "check": 10, "seed": 42, "clicks_per_point": 2, "zoom": 8 },
+  "interpolation": "bilinear",
+  "pass_rmse_px": 1.0
+}
