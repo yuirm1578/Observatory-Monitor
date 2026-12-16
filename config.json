@@ -4,6 +4,7 @@
   "crs": "EPSG:32652",
   "crop_center_utm": [358316, 4029475],
   "crop_size_px": 1000,
+  "crop_align": "round_top_left_to_nearest_pixel",
   "bands": [4, 5],
   "geo_band": 5,
   "distort": { "rotation_deg": 1.5, "shift_x_px": 8, "shift_y_px": -6, "center_px": 499.5 },
