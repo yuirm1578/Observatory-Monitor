@@ -12,7 +12,7 @@ try
 catch (ArgumentException ex)
 {
     Console.Error.WriteLine(ex.Message);
-    Console.Error.WriteLine("사용법: Telescope.Simulator [--port 5000] [--seed N] [--ccd-drift 0.02]");
+    Console.Error.WriteLine("사용법: Telescope.Simulator [--port 5000] [--seed N] [--ccd-drift 0.02] [--scenario normal|storm|ccd-fault]");
     return 1;
 }
 
@@ -34,7 +34,7 @@ catch (SocketException ex)
     return 1;
 }
 
-Console.WriteLine($"[sim] listening on :{options.Port}  seed={options.Seed}  ccd-drift={options.CcdDrift}");
+Console.WriteLine($"[sim] listening on :{options.Port}  seed={options.Seed}  ccd-drift={options.CcdDrift}  scenario={options.Scenario}");
 Console.WriteLine("[sim] Ctrl+C 로 종료");
 
 Task? session = null;
@@ -53,7 +53,7 @@ try
         }
 
         // 접속마다 모델을 새로 만든다 → 같은 --seed면 매 접속이 같은 값 순서를 보낸다.
-        session = RunSessionAsync(client, new DeviceModel(options.Seed, options.CcdDrift), cts.Token);
+        session = RunSessionAsync(client, new DeviceModel(options.Seed, options.CcdDrift, options.Scenario), cts.Token);
     }
 }
 catch (OperationCanceledException)
