@@ -65,8 +65,10 @@ def previous_task(tasks, rows):
 
 
 def clear(path, ids):
-    """두 영상에서 서로 다른 지점을 찍은 점만 1·2회차를 모두 비워 다시 찍게 한다."""
+    """서로 다른 지점을 찍은 점이나 건너뛴 칸만 1·2회차를 모두 비워 다시 찍게 한다."""
     rows = load(path)
     for pid in ids:
         rows[pid - 1].update(dict.fromkeys(COORDS, ""))
+        if is_skipped(rows[pid - 1]):
+            rows[pid - 1]["desc"] = ""
     save(path, rows)

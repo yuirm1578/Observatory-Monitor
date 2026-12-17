@@ -96,30 +96,30 @@ def undo(s):
     if s.history:
         s.rows = s.history.pop()
     elif task := previous_task(s.tasks, s.rows):  # 다시 켠 뒤에는 되돌릴 기록이 없어 순서상 바로 앞의 점을 지운다.
-        image, turn, pid = task
-        s.rows[pid - 1].update({f"{image}_x{turn}": "", f"{image}_y{turn}": ""})
+        s.rows[task[2] - 1].update({f"{task[0]}_x{task[1]}": "", f"{task[0]}_y{task[1]}": ""})
     store(s)
 
 
 def command(s, key):
-    if key == "q":
-        return plt.close(s.fig)  # 찍을 때마다 저장하므로 따로 저장할 것이 없다.
+    if key == "q":  # 찍을 때마다 저장하므로 따로 저장할 것은 없다. 남은 점이 있는데 실수로 닫는 것만 막는다.
+        if current(s) is None or messagebox.askokcancel("아직 남았습니다", "찍을 점이 남았습니다. 그래도 닫을까요?", parent=s.window):
+            plt.close(s.fig)
+        return
     if key == "u" and s.zoom is None:
         undo(s)
-    elif key == "n" and current(s):
-        pid = current(s)[2]
-        reason = ask(s, "건너뛰기", f"{pid}번 칸을 건너뛰는 이유")
+    elif key == "n" and (task := current(s)):
+        reason = ask(s, "건너뛰기", f"{task[2]}번 칸을 건너뛰는 이유")
         if not reason:
             return
         s.history.append([dict(r) for r in s.rows])
-        s.rows[pid - 1]["desc"] = f"{SKIP} {reason} | {s.rows[pid - 1]['desc']}"
+        s.rows[task[2] - 1]["desc"] = f"{SKIP} {reason} | {s.rows[task[2] - 1]['desc']}"
         store(s)
     s.zoom = None
     draw(s)
 
 
 def open_picker(ref, dist, points_cfg, path):
-    fig = plt.figure(figsize=(11.24, 6.2), dpi=100)
+    fig = plt.figure("좌표 찍기", figsize=(11.24, 6.2), dpi=100)
     fig.canvas.mpl_disconnect(fig.canvas.manager.key_press_handler_id)  # matplotlib의 q 같은 단축키를 끈다.
     s = SimpleNamespace(images={"ref": ref, "dist": dist}, p=points_cfg, path=path, rows=load(path), fig=fig,
                         tasks=make_tasks(points_cfg["seed"]), zoom=None, note="", history=[], main=None,
@@ -129,8 +129,8 @@ def open_picker(ref, dist, points_cfg, path):
     bar.pack(side="bottom", fill="x")
     for key, text in (("u", "다시 찍기 (u)"), ("n", "건너뛰기 (n)"), ("q", "저장하고 종료 (q)")):
         tk.Button(bar, text=text, takefocus=0, command=lambda k=key: command(s, k)).pack(side="left", padx=6, pady=4)
-    s.window.title("좌표 찍기")
     s.window.resizable(False, False)
+    s.window.protocol("WM_DELETE_WINDOW", lambda: command(s, "q"))  # 창의 X 단추도 같은 확인을 거친다.
     fig.canvas.mpl_connect("button_press_event", lambda e: click(s, e))
     fig.canvas.mpl_connect("key_press_event", lambda e: e.key in KEYS and command(s, KEYS[e.key]))
     draw(s)

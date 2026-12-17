@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backend_bases import KeyEvent, MouseEvent
 
-from points_io import COORDS, cell, load
+from points_io import COORDS, cell, clear, load, make_tasks, next_task
 
 pick = import_module("06_pick")
 CFG = json.loads(Path("config.json").read_text(encoding="utf-8"))["points"]
@@ -86,6 +86,9 @@ def test_resume_undo_skip(folder):
     assert s.zoom is None and load(path)[0]["ref_x1"] == "100.250"  # 확대 화면의 u는 저장된 점을 지우지 않는다.
     key(s, "u")
     assert pick.current(s) == ("ref", 1, 1)  # 다시 켠 뒤의 u는 건너뛴 2번이 아니라 1번 점을 지운다.
+    pick.messagebox.askokcancel = lambda *a, **kw: False
+    key(s, "q")
+    assert plt.fignum_exists(s.fig.number)  # 남은 점이 있으면 확인을 받고, 취소하면 닫지 않는다.
     while (task := pick.current(s)):
         left, top, w, h = cell(CFG, task[2])
         pick_point(s, left + w / 2, top + h / 2)
@@ -93,6 +96,11 @@ def test_resume_undo_skip(folder):
     assert sum(all(r[c] for c in COORDS) for r in rows) == 29 and not any(r["role"] for r in rows)
     key(s, "q")
     assert not plt.fignum_exists(s.fig.number)
+
+    clear(path, [2])  # --redo 2: 건너뛴 칸을 되살리고 다른 점은 그대로 둔다.
+    again = load(path)
+    assert next_task(make_tasks(CFG["seed"]), again) == ("ref", 1, 2) and again[1]["desc"] == ""
+    assert [r for r in again if r["id"] != "2"] == [r for r in rows if r["id"] != "2"]
 
 
 if __name__ == "__main__":
