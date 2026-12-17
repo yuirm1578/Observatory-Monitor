@@ -224,4 +224,5 @@ Core는 WPF를 모르며, 화면 상태는 ViewModel이 이벤트를 구독해 �
 공개 Landsat 9 영상으로 대기 상단 반사율 변환과 기하보정 절차를 실습했습니다.
 인위적으로 왜곡한 영상을 기준점 20개로 복원했고,
 검사점 10개의 RMSE는 14.53픽셀에서 0.67픽셀로 줄었습니다.
+
 [요약 PDF](landsat-correction/out/summary.pdf) · [작업 기록](landsat-correction/LOG.md)
