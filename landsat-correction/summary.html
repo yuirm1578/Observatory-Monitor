@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>Landsat 영상 반사율 변환과 기하보정 실습</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Malgun Gothic","Noto Sans CJK KR",sans-serif;font-size:11pt;line-height:1.5;color:#1c2530;word-break:keep-all}
+.page{width:210mm;height:296.5mm;padding:15mm 17mm 12mm;position:relative;overflow:hidden;break-after:page}
+.page:last-child{break-after:auto}
+h1{font-size:18pt;line-height:1.3;margin:0}
+.by{margin:1mm 0 4mm;color:#55616f;font-size:10pt}
+h2{font-size:13pt;margin:4.5mm 0 1.5mm;color:#0f4c75}
+p{margin:0 0 2mm}
+table{width:100%;border-collapse:collapse;font-size:10.5pt;margin:1.5mm 0 2mm}
+th,td{border-bottom:.3mm solid #cfd6de;padding:1.1mm 2mm;text-align:left}
+th{border-bottom:.5mm solid #0f4c75}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.key td{font-weight:700;background:#e8f1f7}
+img{display:block;width:100%;object-fit:contain;margin:2mm 0 1mm}
+.cap{font-size:10pt;color:#55616f;margin:0 0 2mm}
+.eq{font-family:Cambria,"Times New Roman",serif;font-size:12.5pt;text-align:center;margin:2mm 0}
+ul{margin:0;padding-left:5mm}li{margin:0 0 1mm}
+.foot{position:absolute;right:17mm;bottom:7mm;font-size:10pt;color:#55616f}
+</style></head><body>
+
+<section class="page">
+<h1>Landsat 영상 반사율 변환과 기하보정 실습</h1>
+<p class="by">최유림 · 2026년 12월 17일</p>
+<p>공개 위성영상 한 장으로 반사율 변환과 기하보정 절차를 실습하고, 결과를 각각 손 계산과 별도 검사점으로 확인했습니다. 검사점 RMSE는 14.53픽셀에서 0.67픽셀로 줄었습니다.</p>
+
+<h2>데이터</h2>
+<table>
+<tr><td>제품</td><td>LC09_L1TP_115035_20260921_20260921_02_T1 (USGS)</td></tr>
+<tr><td>촬영일, 태양 고도</td><td>2026년 9월 21일, 50.449°</td></tr>
+<tr><td>사용 영역</td><td>대전 일대 1000 × 1000픽셀 (30 × 30km), 밴드 4(적색)·5(근적외)</td></tr>
+</table>
+
+<h2>1. 대기 상단 반사율 변환</h2>
+<p>제품에 들어 있는 계수로 픽셀 값(DN)을 반사율로 바꾸고 태양 고도를 보정했습니다.</p>
+<p class="eq">ρ = (M × DN + A) ÷ sin(태양 고도)</p>
+<img src="out/fig1_toa.png" style="max-height:78mm" alt="밴드 5의 DN, 태양 고도 보정 전, 보정 후">
+<p class="cap">그림 1. 밴드 5의 DN, 태양 고도 보정 전, 보정 후. 뒤의 두 칸은 같은 밝기 범위입니다.</p>
+
+<table>
+<tr><th>밴드 5 픽셀</th><th class="n">DN</th><th class="n">손 계산</th><th class="n">코드와의 차이</th></tr>
+<tr><td>물</td><td class="n">5619</td><td class="n">0.016056</td><td class="n" rowspan="3">모두 0.0000004 이하</td></tr>
+<tr><td>숲</td><td class="n">18285</td><td class="n">0.344592</td></tr>
+<tr><td>도심</td><td class="n">12142</td><td class="n">0.185252</td></tr>
+</table>
+<p class="cap">표 1. 계산기로 구한 반사율과 코드 결과 비교</p>
+<p>근적외 반사율은 물에서 낮고 숲에서 높았으며, 숲의 근적외(0.346)는 적색(0.042)보다 높았습니다(주변 5 × 5픽셀 중앙값).</p>
+<div class="foot">1 / 2</div>
+</section>
+
+<section class="page">
+<h2 style="margin-top:0">2. 인위적으로 왜곡한 영상의 기하보정</h2>
+<p>L1TP는 이미 위치가 보정된 제품입니다. 이를 정답으로 두고 1.5° 회전, 10픽셀 이동(x +8, y −6)으로 왜곡한 뒤 원래 위치로 되돌렸습니다.</p>
+<ul>
+<li>두 영상에서 같은 지점 30개를 손으로 두 번씩 찍어 평균했습니다.</li>
+<li>기준점 20개로 아핀 변환을 최소제곱법으로 구했습니다.</li>
+<li>계산에 쓰지 않은 검사점 10개로 오차를 쟀습니다. 합격 기준은 시작 전에 1.0픽셀로 정했습니다.</li>
+</ul>
+<img src="out/fig2_geo.png" style="max-height:82mm" alt="기하보정 전후 겹쳐 보기">
+<p class="cap">그림 2. 보정 전(왼쪽)과 후(오른쪽). 왼쪽에서 청록색 강이 원본, 빨간색 강이 왜곡 영상의 위치입니다.</p>
+
+<table>
+<tr><th>RMSE</th><th class="n">점 수</th><th class="n">픽셀</th><th class="n">m</th></tr>
+<tr><td>보정 전, 검사점</td><td class="n">10</td><td class="n">14.53</td><td class="n">435.9</td></tr>
+<tr class="key"><td>보정 후, 검사점 (합격 판정)</td><td class="n">10</td><td class="n">0.67</td><td class="n">20.1</td></tr>
+<tr><td>보정 후, 기준점</td><td class="n">20</td><td class="n">0.83</td><td class="n">24.9</td></tr>
+<tr><td>정답 변환과의 차이, 격자점</td><td class="n">100</td><td class="n">0.28</td><td class="n">8.5</td></tr>
+</table>
+<p class="cap">표 2. 보정 전후 오차. 1픽셀은 30m이며 원본 영상 대비 값입니다.</p>
+<p>기준점 오차가 검사점보다 큰 것은 잔차가 2.74픽셀인 기준점 하나의 영향이 큽니다. 잔차를 본 뒤 점을 빼면 검증이 되지 않으므로 그대로 두었습니다.</p>
+
+<h2>한계</h2>
+<ul>
+<li>대기 상단 반사율이며 대기의 영향은 보정하지 않았습니다.</li>
+<li>왜곡은 직접 만든 회전과 이동뿐입니다. 지형이나 센서 자세로 생기는 왜곡은 다루지 않았습니다.</li>
+<li>손으로 찍은 좌표라 검사점에도 오차가 있습니다(한 번 찍을 때 약 0.49픽셀). 9개 점은 RMSE를 계산하기 전에 다시 찍었습니다.</li>
+</ul>
+<div class="foot">2 / 2</div>
+</section>
+</body></html>
