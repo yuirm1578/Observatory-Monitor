@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    프로젝트 참조 규칙 (AGENTS.md "프로젝트 구조").
+    시뮬레이터와 클라이언트는 코드를 공유하지 않고 PROTOCOL.md만 보고 각자 구현한다.
+    규칙을 어기는 참조가 생기면 빌드가 오류로 멈춘다.
+  -->
+  <Target Name="CheckProjectBoundaries" BeforeTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <_IsSimulatorSide>$(MSBuildProjectName.StartsWith('Telescope.Simulator'))</_IsSimulatorSide>
+      <_IsClientSide Condition="'$(MSBuildProjectName)' == 'Observatory.Core' or '$(MSBuildProjectName)' == 'Observatory.Core.Tests' or '$(MSBuildProjectName)' == 'Observatory.Monitor.Wpf' or '$(MSBuildProjectName)' == 'Observatory.Monitor.Probe'">true</_IsClientSide>
+    </PropertyGroup>
+
+    <!-- 시뮬레이터 쪽(Telescope.Simulator, Telescope.Simulator.Tests)은 클라이언트 프로젝트를 참조하지 않는다. -->
+    <Error Condition="'$(_IsSimulatorSide)' == 'true' and '%(ProjectReference.Filename)' != '' and $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Observatory.'))"
+           Text="$(MSBuildProjectName)이(가) %(ProjectReference.Filename)을(를) 참조합니다. 시뮬레이터는 클라이언트 코드를 참조하지 않습니다 (AGENTS.md)." />
+
+    <!-- 클라이언트 쪽은 시뮬레이터 프로젝트를 참조하지 않는다. (통합 테스트용 Observatory.Tests는 예외) -->
+    <Error Condition="'$(_IsClientSide)' == 'true' and '%(ProjectReference.Filename)' != '' and $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('Telescope.'))"
+           Text="$(MSBuildProjectName)이(가) %(ProjectReference.Filename)을(를) 참조합니다. 클라이언트는 시뮬레이터 코드를 참조하지 않습니다 (AGENTS.md)." />
+
+    <!-- Observatory.Core는 UI를 모른다. -->
+    <Error Condition="'$(MSBuildProjectName)' == 'Observatory.Core' and ('$(UseWPF)' == 'true' or '$(UseWindowsForms)' == 'true')"
+           Text="Observatory.Core에 UseWPF/UseWindowsForms가 켜져 있습니다. Core는 UI에 의존하지 않습니다 (AGENTS.md)." />
+  </Target>
+</Project>
