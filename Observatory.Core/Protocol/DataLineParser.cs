@@ -1,9 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Observatory.Core.Protocol;
 public static class DataLineParser
 {
-    public static bool TryParse(string? line, out TelemetrySample? sample, out string? error)
+    public static bool TryParse(string? line, [NotNullWhen(true)] out TelemetrySample? sample, out string? error)
     {
         if(string.IsNullOrWhiteSpace(line))
         {
@@ -15,7 +16,7 @@ public static class DataLineParser
         line = line.TrimEnd('\r', '\n');
 
         var parts = line.Split(',');
-        if (!parts[0].Trim().Equals("DATA"))
+        if (!parts[0].Trim().Equals("DATA", StringComparison.Ordinal))
         {
             sample = null;
             error = "Invalid data line format.";
@@ -225,13 +226,13 @@ public static class DataLineParser
             return false;
         }
 
-        if(dataValue.Equals("0"))
+        if(dataValue.Equals("0", StringComparison.Ordinal))
         {
             value = false;
             error = null;
             return true;
         }
-        else if(dataValue.Equals("1"))
+        else if(dataValue.Equals("1", StringComparison.Ordinal))
         {
             value = true;
             error = null;

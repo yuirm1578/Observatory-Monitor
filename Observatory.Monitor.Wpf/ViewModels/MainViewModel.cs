@@ -5,7 +5,7 @@ using System.Diagnostics;
 using Observatory.Monitor.Wpf.Mvvm;
 
 namespace Observatory.Monitor.Wpf.ViewModels;
-class MainViewModel : ObservableObject
+sealed class MainViewModel : ObservableObject
 {
     // view와 연결
     public RelayCommand ConnectCommand { get; }
@@ -55,7 +55,7 @@ class MainViewModel : ObservableObject
         System.Diagnostics.Debug.WriteLine(
             $"UI스레드? {Application.Current.Dispatcher.CheckAccess()} / 스레드 {Environment.CurrentManagedThreadId}");
         // DataLineParser로 파싱 - Temp, Hum, Wind, Alt, Az 갱신
-        if(DataLineParser.TryParse(line, out TelemetrySample sample, out string? error))
+        if(DataLineParser.TryParse(line, out TelemetrySample? sample, out string? error))
         {
             Temp = sample.TemperatureC;
             Hum = sample.HumidityPercent;
