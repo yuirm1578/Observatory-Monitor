@@ -32,12 +32,18 @@ public sealed class Session : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(line);
         if (line.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        {
             throw new ArgumentException("한 줄에 줄바꿈 문자를 넣을 수 없습니다.", nameof(line));
+        }
 
         await _writeLock.WaitAsync(ct);   // try 바깥: 획득하지 못했으면 Release하면 안 된다
         try
         {
-            if (_disposed) return;        // 닫힌 세션: 끊긴 연결과 같게 조용히 버린다
+            if (_disposed)
+            {
+                return;        // 닫힌 세션: 끊긴 연결과 같게 조용히 버린다
+            }
+
             await WriteLineCoreAsync(line, ct);
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
@@ -74,7 +80,11 @@ public sealed class Session : IAsyncDisposable
         await _writeLock.WaitAsync();
         try
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             try { _writer.Dispose(); } catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
             _reader.Dispose();

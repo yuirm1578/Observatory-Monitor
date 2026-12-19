@@ -2,11 +2,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace Observatory.Core.Protocol;
+
 public static class DataLineParser
 {
     public static bool TryParse(string? line, [NotNullWhen(true)] out TelemetrySample? sample, out string? error)
     {
-        if(string.IsNullOrWhiteSpace(line))
+        if (string.IsNullOrWhiteSpace(line))
         {
             sample = null;
             error = "Input line is no value.";
@@ -23,12 +24,12 @@ public static class DataLineParser
             return false;
         }
 
-        Dictionary<string, string> data = new Dictionary<string, string>();
+        var data = new Dictionary<string, string>();
         for (var i = 1; i < parts.Length; i++)
         {
             var part = parts[i];
             int eq = part.IndexOf('=');
-           
+
             if (eq == -1)                          // '=' 자체가 없음
             {
                 sample = null;
@@ -45,51 +46,51 @@ public static class DataLineParser
                 error = $"Invalid data line format: {part}";
                 return false;
             }
-            
-            if(!data.TryAdd(key, value))
+
+            if (!data.TryAdd(key, value))
             {
                 sample = null;
                 error = $"Duplicate key found: {key}";
                 return false;
             }
         }
-        
-        if(!TryGetDouble(data, "TEMP",-60,40 ,out var temp, out error,true)) // CCD온도
+
+        if (!TryGetDouble(data, "TEMP", -60, 40, out var temp, out error, true)) // CCD온도
         {
             sample = null;
             return false;
         }
-        if(!TryGetDouble(data, "WIND",0,60 ,out var wind, out error,true))
+        if (!TryGetDouble(data, "WIND", 0, 60, out var wind, out error, true))
         {
             sample = null;
             return false;
         }
-        if(!TryGetDouble(data, "ALT", 0, 90 ,out var alt, out error,true))
+        if (!TryGetDouble(data, "ALT", 0, 90, out var alt, out error, true))
         {
             sample = null;
             return false;
         }
-        if(!TryGetDouble(data, "AZ",0,360 ,out var az, out error, false))
+        if (!TryGetDouble(data, "AZ", 0, 360, out var az, out error, false))
         {
             sample = null;
             return false;
         }
-        if(!TryGetInt(data, "HUM", 0, 100, out var hum, out error))
+        if (!TryGetInt(data, "HUM", 0, 100, out var hum, out error))
         {
             sample = null;
             return false;
         }
-        if(!TryGetEnum<DeviceState>(data,"STATE", out var state, out error ))
+        if (!TryGetEnum<DeviceState>(data, "STATE", out var state, out error))
         {
             sample = null;
             return false;
         }
-        if(!TryGetEnum<DomeState>(data,"DOME", out var dome, out error ))
+        if (!TryGetEnum<DomeState>(data, "DOME", out var dome, out error))
         {
             sample = null;
             return false;
         }
-        if(!TryGetBool(data,"ILK", out var ilk, out error ))
+        if (!TryGetBool(data, "ILK", out var ilk, out error))
         {
             sample = null;
             return false;
@@ -123,7 +124,7 @@ public static class DataLineParser
         }
 
         //NumberStyles.Float와 InvariantCulture는 소수점을 .으로만 인식하게 하는 조합
-        if(!double.TryParse(dataValue,NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleValue))
+        if (!double.TryParse(dataValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleValue))
         {
             value = 0;
             error = $"{key} fail convert : {dataValue}";
@@ -132,7 +133,7 @@ public static class DataLineParser
 
         if (maxInclusive)
         {
-            if(!(min <= doubleValue && doubleValue <= max)) 
+            if (!(min <= doubleValue && doubleValue <= max))
             {
                 value = 0;
                 error = $"{key} range exceeded : {doubleValue}";
@@ -141,12 +142,12 @@ public static class DataLineParser
         }
         else
         {
-            if(!(min <= doubleValue && doubleValue < max)) 
+            if (!(min <= doubleValue && doubleValue < max))
             {
                 value = 0;
                 error = $"{key} range exceeded : {doubleValue}";
                 return false;
-            }   
+            }
         }
 
         value = doubleValue;
@@ -166,22 +167,22 @@ public static class DataLineParser
             return false;
         }
 
-        if(!int.TryParse(dataValue,NumberStyles.Integer,CultureInfo.InvariantCulture, out var intValue))
+        if (!int.TryParse(dataValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intValue))
         {
-            value=0;
+            value = 0;
             error = $"{key} fail convert : {dataValue}";
             return false;
         }
 
-        if(!(min <= intValue && intValue <= max)) 
+        if (!(min <= intValue && intValue <= max))
         {
-            value=0;
+            value = 0;
             error = $"{key} range exceeded : {intValue}";
             return false;
         }
 
         value = intValue;
-        error = null;   
+        error = null;
         return true;
     }
 
@@ -196,14 +197,14 @@ public static class DataLineParser
             return false;
         }
 
-        if(!Enum.IsDefined(typeof(T), dataValue))
+        if (!Enum.IsDefined(typeof(T), dataValue))
         {
             value = default(T);
             error = $"{key} not defined : {dataValue}";
             return false;
         }
-        
-        if(!Enum.TryParse<T>(dataValue, out var enumValue))
+
+        if (!Enum.TryParse<T>(dataValue, out var enumValue))
         {
             value = default(T);
             error = $"{key} fail convert : {dataValue}";
@@ -226,13 +227,13 @@ public static class DataLineParser
             return false;
         }
 
-        if(dataValue.Equals("0", StringComparison.Ordinal))
+        if (dataValue.Equals("0", StringComparison.Ordinal))
         {
             value = false;
             error = null;
             return true;
         }
-        else if(dataValue.Equals("1", StringComparison.Ordinal))
+        else if (dataValue.Equals("1", StringComparison.Ordinal))
         {
             value = true;
             error = null;
@@ -243,6 +244,6 @@ public static class DataLineParser
             value = false;
             error = $"{key} fail convert : {dataValue}";
             return false;
-        }        
+        }
     }
 }

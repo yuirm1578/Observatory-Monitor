@@ -1,7 +1,7 @@
 using System.Net.Sockets;
 using System.Text;
 
-namespace Observatory.Core.Connection; 
+namespace Observatory.Core.Connection;
 
 public sealed class DeviceConnection
 {
@@ -16,7 +16,10 @@ public sealed class DeviceConnection
     public async Task RunAsync(string host, int port, CancellationToken ct)
     {
         // 1: State가 Disconnected가 아니면 예외 (연결 버튼 두 번 방어)
-        if(State == ConnectionState.Connected || State == ConnectionState.Connecting) throw new InvalidOperationException("Already connected.");
+        if (State == ConnectionState.Connected || State == ConnectionState.Connecting)
+        {
+            throw new InvalidOperationException("Already connected.");
+        }
         // 2: SetState(Connecting)
         SetState(ConnectionState.Connecting);
 
@@ -27,12 +30,12 @@ public sealed class DeviceConnection
         {
             // using을 사용해야 사용 후 정리됨.
             // 3: TcpClient 생성 + ConnectAsync(host, port, ct)
-            using TcpClient client = new TcpClient();
+            using var client = new TcpClient();
             await client.ConnectAsync(host, port, ct);      // 여기서 실패하면 SocketException
             // 4: SetState(Connected)
             SetState(ConnectionState.Connected);
             // 5: NetworkStream → StreamReader (// ICD 프레이밍: LF 종단, CR 제거 → ReadLineAsync 동작과 일치)
-            using var reader = new StreamReader(client.GetStream(),Encoding.ASCII);
+            using var reader = new StreamReader(client.GetStream(), Encoding.ASCII);
             // 6: while 루프에서 ReadLineAsync → null이면 break
             while (true)
             {
@@ -47,13 +50,13 @@ public sealed class DeviceConnection
         }
         // 7: 예외별로 최종 상태·사유 결정, 마지막에 상태를 한 번만 통지
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        { 
-            reason = "user canceled"; 
+        {
+            reason = "user canceled";
         }
         catch (OperationCanceledException) // CancelAfter
-        { 
-            finalState = ConnectionState.Faulted; 
-            reason = "connect timeout"; 
+        {
+            finalState = ConnectionState.Faulted;
+            reason = "connect timeout";
         }
         catch (IOException ex)                               // 읽는 도중 끊김
         {
@@ -82,10 +85,13 @@ public sealed class DeviceConnection
         }
     }
 
-    public void SetState(ConnectionState s, string? reason = null) 
+    public void SetState(ConnectionState s, string? reason = null)
     {
         // 상태가 바뀌지 않았으면 통지하지 않음. (연속으로 같은 상태가 들어올 수 있음)
-        if (State == s) return;
+        if (State == s)
+        {
+            return;
+        }
 
         State = s;
         // 이벤트에 구독자가 없으면 null인 델리게이트는 nullreferenceException

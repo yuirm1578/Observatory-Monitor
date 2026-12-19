@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 
-namespace Observatory.Core.Connection; 
+namespace Observatory.Core.Connection;
 
 public enum ConnectionState
 {
@@ -23,7 +23,7 @@ public static class EnumExtensions
         // 정의되지 않은 값이면 GetField가 null을 돌려주고, 다음 줄의 GetCustomAttribute가 예외를 던진다 (기존 동작 유지).
         FieldInfo field = value.GetType().GetField(value.ToString())!;
         DescriptionAttribute? attribute = field.GetCustomAttribute<DescriptionAttribute>();
-        
+
         return attribute == null ? value.ToString() : attribute.Description;
     }
 }

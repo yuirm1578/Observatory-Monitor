@@ -39,12 +39,16 @@ public static class DeviceStateMachine
     public static CommandDecision Decide(DeviceSnapshot snapshot, CommandType command)
     {
         if (command == CommandType.Reset)
+        {
             return DecideReset(snapshot);
+        }
 
         var blocked = snapshot.InterlockLatched && BlockedByInterlock.Contains(command);
 
         if (!blocked && CommandTable.TryGetValue((snapshot.State, command), out var rule))
+        {
             return new CommandDecision(true, rule.To, rule.Actions, null);
+        }
 
         return Reject(snapshot, RejectionCode(snapshot, command));
     }
@@ -57,18 +61,25 @@ public static class DeviceStateMachine
         var interlockActive = snapshot.InterlockLatched;
 
         if (!faultActive && !interlockActive)
+        {
             return Reject(snapshot, RejectionCode(snapshot, CommandType.Reset)); // ICD 7.1 허용 상태 밖
+        }
 
         var recovered =
             (!faultActive || snapshot.FaultCleared) &&
             (!interlockActive || snapshot.InterlockCleared);
 
         if (!recovered)
+        {
             return Reject(snapshot, ErrorCode.NotCleared);
+        }
 
         var actions = new List<DeviceAction>();
         if (faultActive)
+        {
             actions.Add(DeviceAction.ClearFault);
+        }
+
         if (interlockActive)
         {
             actions.Add(DeviceAction.ReleaseInterlock);
@@ -83,9 +94,15 @@ public static class DeviceStateMachine
     private static ErrorCode RejectionCode(DeviceSnapshot snapshot, CommandType command)
     {
         if (snapshot.State == DeviceState.Fault)
+        {
             return ErrorCode.Fault;
+        }
+
         if (snapshot.InterlockLatched && BlockedByInterlock.Contains(command))
+        {
             return ErrorCode.Interlock;
+        }
+
         return ErrorCode.Busy;
     }
 
@@ -128,7 +145,9 @@ public static class DeviceStateMachine
         var alreadyLatched = evt == DeviceEvent.InterlockTripped && snapshot.InterlockLatched;
 
         if (!alreadyLatched && EventTable.TryGetValue((snapshot.State, evt), out var rule))
+        {
             return new EventOutcome(rule.To, rule.Actions);
+        }
 
         return new EventOutcome(snapshot.State, []);
     }

@@ -90,15 +90,24 @@ public sealed class DeviceModel
         var wind = Math.Round(_wind, 1, MidpointRounding.AwayFromZero);
 
         if (_dome == Dome.Moving && --_domeMovingLeft == 0)
+        {
             _dome = Dome.Closed;
+        }
 
         if (_state == DeviceState.Tracking)
+        {
             _az = (_az + 0.004) % 360.0; // 항성 추적 (ICD 11.2)
+        }
 
         if (temp >= FaultTemp)
+        {
             Raise(DeviceEvent.FaultDetected, temp, hum, wind);
+        }
+
         if (hum >= InterlockHum || wind >= InterlockWind)
+        {
             Raise(DeviceEvent.InterlockTripped, temp, hum, wind);
+        }
 
         return new Sample(
             Temp: temp,
@@ -136,9 +145,9 @@ public sealed class DeviceModel
                     _domeMovingLeft = DomeCloseSamples;
                     break;
 
-                // 나머지는 처리하지 않는다.
-                //   StopMotion: 추적은 STATE=TRACKING일 때만 AZ를 올리므로 NextState만으로 멈춘다.
-                //   Emit*: EVT 송신은 아직 구현하지 않았다.
+                    // 나머지는 처리하지 않는다.
+                    //   StopMotion: 추적은 STATE=TRACKING일 때만 AZ를 올리므로 NextState만으로 멈춘다.
+                    //   Emit*: EVT 송신은 아직 구현하지 않았다.
             }
         }
     }

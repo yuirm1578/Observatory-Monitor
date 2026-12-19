@@ -318,9 +318,13 @@ public sealed class DeviceStateMachineTests
 
         Assert.Contains(DeviceAction.EmitFaultActive, result.Actions);
         if (stopsMotion)
+        {
             Assert.Contains(DeviceAction.StopMotion, result.Actions);
+        }
         else
+        {
             Assert.DoesNotContain(DeviceAction.StopMotion, result.Actions);
+        }
     }
 
     // 결정 #9: FAULT 중 장비 이상 재감지는 상태 유지 + Actions 없음 (EVT 재송신 금지). ICD v0.2.2 후보

@@ -90,8 +90,15 @@ static async Task RunSessionAsync(TcpClient client, DeviceModel model, Cancellat
         while (true)
         {
             var tick = timer.WaitForNextTickAsync(ct).AsTask();
-            if (await Task.WhenAny(tick, drain) == drain) break;   // 끊김이 먼저 오면 즉시 종료
-            if (!await tick) break;
+            if (await Task.WhenAny(tick, drain) == drain)
+            {
+                break;   // 끊김이 먼저 오면 즉시 종료
+            }
+
+            if (!await tick)
+            {
+                break;
+            }
 
             var line = model.Step().ToDataLine();
             await stream.WriteAsync(Encoding.ASCII.GetBytes(line + "\n"), ct);
@@ -102,8 +109,8 @@ static async Task RunSessionAsync(TcpClient client, DeviceModel model, Cancellat
     catch (OperationCanceledException) { }
     catch (IOException) { }          // 상대가 끊음
     catch (ObjectDisposedException) { }
-    catch (Exception ex) 
-    { 
+    catch (Exception ex)
+    {
         Console.Error.WriteLine($"[sim] 세션 오류: {ex}");
     }
     finally

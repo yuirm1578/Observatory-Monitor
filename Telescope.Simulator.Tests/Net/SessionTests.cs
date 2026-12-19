@@ -69,7 +69,9 @@ public class SessionTests
         var ex = await Record.ExceptionAsync(async () =>
         {
             for (var i = 0; i < 20; i++)
+            {
                 await session.SendLineAsync($"DATA,{i}", cts.Token);
+            }
         });
 
         Assert.Null(ex);
@@ -124,7 +126,11 @@ public class SessionTests
         while (lines.Count < count)
         {
             var line = await reader.ReadLineAsync(ct);
-            if (line is null) break;
+            if (line is null)
+            {
+                break;
+            }
+
             lines.Add(line);
         }
         return lines;

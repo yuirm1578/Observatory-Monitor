@@ -57,7 +57,10 @@ public class LoopbackConnectionTests
         }
         finally
         {
-            foreach (var c in conns) await c.DisposeAsync();
+            foreach (var c in conns)
+            {
+                await c.DisposeAsync();
+            }
         }
     }
 

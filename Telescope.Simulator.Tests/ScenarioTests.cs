@@ -185,7 +185,9 @@ public sealed class ScenarioTests
             Assert.Equal("IDLE", samples[over - 1].State);
             Assert.Equal("FAULT", samples[over].State);
             if (samples[over].Temp == 5.0)
+            {
                 exactly++;
+            }
         }
 
         Assert.True(exactly > 0, "경계값 5.0이 한 번은 나와야 '이상'과 '초과'를 구분할 수 있다");

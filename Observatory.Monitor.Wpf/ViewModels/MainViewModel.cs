@@ -1,15 +1,16 @@
-using Observatory.Core.Protocol;
 using Observatory.Core.Connection;
-using System.Windows;
-using System.Diagnostics;
+using Observatory.Core.Protocol;
 using Observatory.Monitor.Wpf.Mvvm;
+using System.Diagnostics;
+using System.Windows;
 
 namespace Observatory.Monitor.Wpf.ViewModels;
+
 sealed class MainViewModel : ObservableObject
 {
     // view와 연결
     public RelayCommand ConnectCommand { get; }
-    private CancellationTokenSource? _cts;    
+    private CancellationTokenSource? _cts;
     private readonly DeviceConnection _deviceConnection = new DeviceConnection();
     private const string Host = "127.0.0.1";
     private const int Port = 5000;
@@ -20,11 +21,14 @@ sealed class MainViewModel : ObservableObject
         _deviceConnection.StateChanged += OnStateChanged;
     }
 
-    private async void Connect() 
+    private async void Connect()
     {
         Debug.WriteLine("Connect 호출");
 
-        if (_cts is not null) return;
+        if (_cts is not null)
+        {
+            return;
+        }
 
         _cts = new CancellationTokenSource();
         ConnectCommand.RaiseCanExecuteChanged();
@@ -35,8 +39,8 @@ sealed class MainViewModel : ObservableObject
             await _deviceConnection.RunAsync(Host, Port, _cts.Token);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) 
-        { 
+        catch (Exception ex)
+        {
             var reason = $"unexpected error: {ex.GetType().Name}: {ex.Message}";
             //_deviceConnection.SetState(_connectionState, reason);
         }
@@ -49,13 +53,13 @@ sealed class MainViewModel : ObservableObject
             ConnectCommand.RaiseCanExecuteChanged();
         }
     }
-    
+
     private void OnLineReceived(string line) // UI스레드
     {
         System.Diagnostics.Debug.WriteLine(
             $"UI스레드? {Application.Current.Dispatcher.CheckAccess()} / 스레드 {Environment.CurrentManagedThreadId}");
         // DataLineParser로 파싱 - Temp, Hum, Wind, Alt, Az 갱신
-        if(DataLineParser.TryParse(line, out TelemetrySample? sample, out string? error))
+        if (DataLineParser.TryParse(line, out TelemetrySample? sample, out string? error))
         {
             Temp = sample.TemperatureC;
             Hum = sample.HumidityPercent;

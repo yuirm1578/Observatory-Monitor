@@ -25,18 +25,24 @@ public static class CommandValidator
     {
         // ③ UNKNOWN_CMD
         if (!CommandNames.TryGetValue(request.Name, out var command))
+        {
             return Reject(snapshot, ErrorCode.UnknownCmd);
+        }
 
         // ④ INVALID_ARG, ⑤ OUT_OF_RANGE — 인자가 있는 명령은 SLEW뿐 (ICD 7.1). 모르는 키는 무시한다 (3장)
         if (command == CommandType.Slew)
         {
             if (!TryGetNumber(request.Args, "ALT", out var alt) ||
                 !TryGetNumber(request.Args, "AZ", out var az))
+            {
                 return Reject(snapshot, ErrorCode.InvalidArg);
+            }
 
             // ICD 7.1: ALT 0 ~ 90, 0 ≤ AZ < 360
             if (alt is < 0 or > 90 || az is < 0 or >= 360)
+            {
                 return Reject(snapshot, ErrorCode.OutOfRange);
+            }
         }
 
         // ⑥ 상태 검사
