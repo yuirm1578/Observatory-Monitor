@@ -10,5 +10,6 @@ public record TelemetrySample(
     DeviceState State,
     DomeState Dome,
     bool InterlockLatched
-){}
+)
+{ }
 

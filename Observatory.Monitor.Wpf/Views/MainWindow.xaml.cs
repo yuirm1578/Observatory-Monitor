@@ -1,6 +1,6 @@
+using Observatory.Monitor.Wpf.ViewModels;
 using System.ComponentModel;
 using System.Windows;
-using Observatory.Monitor.Wpf.ViewModels;
 
 namespace Observatory.Monitor.Wpf.Views;
 

@@ -1,0 +1,32 @@
+# push와 PR마다 포맷 → 빌드 → 테스트를 확인한다. 하나라도 실패하면 빨간불.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # WPF 프로젝트(net10.0-windows)가 솔루션에 있으므로 Windows 러너를 쓴다.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'   # 모든 .csproj의 TargetFramework가 net10.0(-windows)
+
+      - name: Restore
+        run: dotnet restore ObservatoryMonitor.slnx
+
+      - name: Format check
+        run: dotnet format ObservatoryMonitor.slnx --verify-no-changes --no-restore --verbosity diagnostic
+
+      - name: Build
+        run: dotnet build ObservatoryMonitor.slnx --no-restore
+
+      - name: Test
+        run: dotnet test ObservatoryMonitor.slnx --no-build --logger "console;verbosity=normal"

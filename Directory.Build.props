@@ -1,0 +1,16 @@
+<Project>
+  <!-- 모든 프로젝트에 공통으로 적용하는 빌드 설정. 개별 .csproj보다 먼저 읽힌다. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <!-- .NET 분석기의 권장 규칙 묶음을 켠다 (none < default < minimum < recommended < all). -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- .editorconfig의 코드 스타일(IDExxxx) 규칙을 IDE뿐 아니라 dotnet build에서도 검사한다. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- 테스트 이름은 "조건_결과"처럼 밑줄로 끊어 읽게 짓는다. 공개 API용 이름 규칙(CA1707)은 테스트 프로젝트에 적용하지 않는다. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+</Project>

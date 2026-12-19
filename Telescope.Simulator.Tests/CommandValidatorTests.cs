@@ -117,7 +117,10 @@ public sealed class CommandValidatorTests
     {
         var request = Request("SLEW", new()
         {
-            ["ID"] = "17", ["ALT"] = "60", ["AZ"] = "200", ["FOO"] = "bar",
+            ["ID"] = "17",
+            ["ALT"] = "60",
+            ["AZ"] = "200",
+            ["FOO"] = "bar",
         });
 
         var result = CommandValidator.Evaluate(Snapshot(DeviceState.Idle), request);
@@ -178,8 +181,16 @@ public sealed class CommandValidatorTests
     private static CommandRequest SlewRequest(string? alt, string? az)
     {
         var args = new Dictionary<string, string>();
-        if (alt is not null) args["ALT"] = alt;
-        if (az is not null) args["AZ"] = az;
+        if (alt is not null)
+        {
+            args["ALT"] = alt;
+        }
+
+        if (az is not null)
+        {
+            args["AZ"] = az;
+        }
+
         return Request("SLEW", args);
     }
 

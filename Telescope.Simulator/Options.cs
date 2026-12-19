@@ -49,7 +49,10 @@ public sealed record Options(int Port, int Seed, double CcdDrift, Scenario Scena
     private static string Next(string[] args, ref int i)
     {
         if (i + 1 >= args.Length)
+        {
             throw new ArgumentException($"{args[i]} 뒤에 값이 필요합니다.");
+        }
+
         return args[++i];
     }
 }

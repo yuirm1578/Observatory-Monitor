@@ -1,5 +1,7 @@
 # Observatory Monitor — 가상 천문 관측 장비 모니터링·제어 클라이언트
 
+[![CI](https://github.com/yuirm1578/Observatory-Monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/yuirm1578/Observatory-Monitor/actions/workflows/ci.yml)
+
 망원경·돔·CCD 카메라·기상 센서로 구성된 가상 관측 장비를 TCP로 모니터링하고 제어하는 WPF 클라이언트, 그리고 그 장비를 대신하는 시뮬레이터.
 
 ![시뮬레이터(왼쪽)가 보내는 DATA를 WPF 클라이언트(오른쪽)가 받아 표시하는 화면](M1Connected.png)

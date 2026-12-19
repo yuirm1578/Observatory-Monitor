@@ -1,0 +1,109 @@
+# 코드 스타일 규칙. IDE와 `dotnet build`(EnforceCodeStyleInBuild), `dotnet format`이 모두 이 파일을 읽는다.
+# 심각도: warning = 빌드 경고 + dotnet format이 고침 / suggestion = IDE 제안만 / none = 검사 안 함
+root = true
+
+# C# 소스 외의 파일(Python 실습 코드, 문서 등)에는 규칙을 걸지 않는다.
+
+[*.{csproj,props,targets,slnx,xml,xaml,json}]
+indent_style = space
+indent_size = 2
+
+[*.cs]
+
+#### 공백·줄 ####
+indent_style = space
+indent_size = 4
+tab_width = 4
+# 작업 트리는 CRLF (Windows, git autocrlf). 저장소 안은 LF로 저장된다.
+end_of_line = crlf
+insert_final_newline = true
+# 파일마다 BOM 여부가 섞여 있어 charset은 정하지 않는다.
+
+#### namespace·using ####
+# 파일 범위 namespace (namespace X;)
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = false
+
+#### 중괄호 ####
+# if/else/for/foreach/while 본문은 한 줄이어도 중괄호로 감싼다
+csharp_prefer_braces = true:warning
+
+#### var ####
+# 오른쪽에서 타입이 보이면 var (var client = new TcpClient();)
+csharp_style_var_when_type_is_apparent = true:warning
+# 그 밖의 경우도 var를 권하지만 강제하지 않는다
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_elsewhere = true:suggestion
+
+#### this. 생략 ####
+dotnet_style_qualification_for_field = false:warning
+dotnet_style_qualification_for_property = false:warning
+dotnet_style_qualification_for_method = false:warning
+dotnet_style_qualification_for_event = false:warning
+
+#### 타입 이름은 언어 키워드로 (int, string — Int32, String 아님) ####
+dotnet_style_predefined_type_for_locals_parameters_members = true:warning
+dotnet_style_predefined_type_for_member_access = true:warning
+
+#### 중괄호·줄바꿈 배치 (Allman: 여는 중괄호는 새 줄) ####
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_after_cast = false
+csharp_space_around_binary_operators = before_and_after
+
+#### 이름 규칙 ####
+# 타입·메서드·프로퍼티·이벤트: PascalCase
+dotnet_naming_symbols.types_and_members.applicable_kinds = class, struct, interface, enum, delegate, method, property, event
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_rule.types_and_members_pascal_case.symbols = types_and_members
+dotnet_naming_rule.types_and_members_pascal_case.style = pascal_case
+dotnet_naming_rule.types_and_members_pascal_case.severity = warning
+
+# 인터페이스: I 접두어
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_style.i_prefix.required_prefix = I
+dotnet_naming_style.i_prefix.capitalization = pascal_case
+dotnet_naming_rule.interfaces_i_prefix.symbols = interfaces
+dotnet_naming_rule.interfaces_i_prefix.style = i_prefix
+dotnet_naming_rule.interfaces_i_prefix.severity = warning
+
+# 상수와 static readonly 필드: PascalCase (SamplesBeforeTrigger, CommandTable)
+# Roslyn은 수식어가 더 구체적인 규칙을 먼저 적용하므로 아래 _camelCase 규칙보다 우선한다.
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+dotnet_naming_rule.constant_fields_pascal.symbols = constant_fields
+dotnet_naming_rule.constant_fields_pascal.style = pascal_case
+dotnet_naming_rule.constant_fields_pascal.severity = warning
+
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_rule.static_readonly_fields_pascal.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_fields_pascal.style = pascal_case
+dotnet_naming_rule.static_readonly_fields_pascal.severity = warning
+
+# private·internal 인스턴스 필드: _camelCase
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, internal
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel
+dotnet_naming_rule.private_fields_underscore.severity = warning
+
+# 매개변수·지역 변수: camelCase
+dotnet_naming_symbols.locals_and_parameters.applicable_kinds = parameter, local
+dotnet_naming_style.camel_case.capitalization = camel_case
+dotnet_naming_rule.locals_and_parameters_camel.symbols = locals_and_parameters
+dotnet_naming_rule.locals_and_parameters_camel.style = camel_case
+dotnet_naming_rule.locals_and_parameters_camel.severity = warning
+
+# 테스트 프로젝트: 메서드 이름은 "조건_결과" 문장형(한글 포함)으로 짓는다.
+# 메서드 PascalCase 검사를 끄고, 밑줄 금지(CA1707)는 Directory.Build.props에서 끈다.
+[{Observatory.Core.Tests,Observatory.Tests,Telescope.Simulator.Tests}/**.cs]
+dotnet_naming_rule.types_and_members_pascal_case.severity = none

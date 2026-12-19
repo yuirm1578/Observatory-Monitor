@@ -1,0 +1,3 @@
+# C# 소스는 작업 트리에서 항상 CRLF로 꺼낸다 (.editorconfig의 end_of_line = crlf와 맞춤).
+# 저장소 안에는 지금처럼 LF로 저장되고, CI 러너의 git autocrlf 설정과 상관없이 같은 결과가 나온다.
+*.cs text eol=crlf

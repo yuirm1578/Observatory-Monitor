@@ -1,6 +1,7 @@
 using System.Windows.Input;
 
 namespace Observatory.Monitor.Wpf.Mvvm;
+
 public class RelayCommand : ICommand
 {
     private readonly Action _execute;
