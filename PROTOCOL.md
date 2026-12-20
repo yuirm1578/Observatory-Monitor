@@ -1,7 +1,7 @@
 # PROTOCOL.md — Interface Control Document (ICD)
 
 **문서명:** Telescope ↔ Observatory Monitor 통신 규격
-**문서 버전:** 0.2.3 (초안 — 구현 착수용 보완판)
+**문서 버전:** 0.2.4 (초안 — 구현 착수용 보완판)
 **상태:** Draft — 시뮬레이터·클라이언트 구현 전에 확정하고, 이후 변경은 이 문서를 먼저 고친 뒤 코드에 반영한다.
 
 이 문서가 유일한 기준이다. `Telescope.Simulator`와 `Observatory.Monitor.Wpf`는 서로의 코드를 참조하지 않고 이 문서만 보고 구현한다.
@@ -135,9 +135,9 @@ DATA,TEMP=-19.8,HUM=62,WIND=3.2,ALT=45.0,AZ=180.0,STATE=TRACKING,DOME=OPEN,ILK=0
 3. `ILK=1` 래치
 4. `EVT,INTERLOCK,ACTIVE,REASON=HUM|WIND` 송신
 
-해제 조건: 습도·풍속이 한계 아래로 회복(기본 한계값 기준 `HUM < 85`, `WIND < 12.0`) **되고** 클라이언트가 `CMD,RESET`을 보낸 뒤에만 `ILK=0`. 회복 전에 `RESET`을 받으면 `ACK,RESET,ERR,CODE=NOT_CLEARED`로 거부한다. (자동 해제 금지 — 사람이 확인하고 풀어야 한다.)
+해제 조건: 습도·풍속이 한계 아래로 회복(기본 한계값 기준 `HUM < 85`, `WIND < 12.0`) **되고** 클라이언트가 `CMD,RESET`을 보낸 뒤에만 `ILK=0`. 회복 전에 `RESET`을 받으면 `ACK,RESET,ERR,ID=n,CODE=NOT_CLEARED`로 거부한다 (7.2 형식). (자동 해제 금지 — 사람이 확인하고 풀어야 한다.)
 
-`ILK=1` 동안 `SLEW`, `TRACK`, `OPEN_DOME`은 `ERR=INTERLOCK`으로 거부한다.
+`ILK=1` 동안 `SLEW`, `TRACK`, `OPEN_DOME`은 `ACK,<명령>,ERR,ID=n,CODE=INTERLOCK`으로 거부한다 (7.2 형식).
 
 ## 7. CMD / ACK — 명령·응답
 
@@ -339,6 +339,7 @@ EVT,<NAME>,<STATE>[,KEY=VALUE]...
 | 0.2.1 | 2026-10-28 | 11.1 `--drop-rate` 기본값 3 % → 0 (M2 시뮬레이터 작업 준비. 무응답 주입은 옵션으로만 켠다) |
 | 0.2.2 | 2026-12-05 | M2 상태 머신 — `FAULT` 중 `OPEN_DOME`은 `FAULT`로 거부(5.1·7.1), 목표 도착은 `SLEWING`에서만 처리(5.2·8장), `FAULT` 중 장비 이상 재감지 시 `EVT,FAULT,ACTIVE` 재송신 없음(5.2·8장) |
 | 0.2.3 | 2026-12-17 | 11.1 시나리오 발동 시점·시작 상태·값, 돔이 닫히는 시간, 판정 기준값 정의 |
+| 0.2.4 | 2026-12-20 | 6장 `ACK` 표기 정정 — `NOT_CLEARED` 거부에 빠진 `ID`를 넣고, `ERR=INTERLOCK`을 7.2 형식(`ACK,<명령>,ERR,ID=n,CODE=INTERLOCK`)으로 고침. 규격 의미는 바뀌지 않음 |
 
 ## 14. 미결정 사항 (구현 전 확정)
 
