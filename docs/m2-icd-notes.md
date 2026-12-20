@@ -14,326 +14,118 @@
 
 
 
-\## 1. ICD 원문 옮김
+## 1. ICD 원문 옮김
 
+### 5.1 STATE
 
+| 값 | 의미 |
+| --- | --- |
+| `IDLE` | 대기. 이동·추적 없음 |
+| `SLEWING` | 지정 좌표로 이동 중 |
+| `TRACKING` | 목표 추적 중 (관측 상태) |
+| `FAULT` | 장비 이상. `RESET` 전까지 이동·추적 명령 거부 |
 
-\### 5.1 STATE
+### 5.2 상태 전이
 
-
-
-| 값         | 의미                                          |
-
-| ---------- | --------------------------------------------- |
-
-| `IDLE`     | 대기. 이동·추적 없음                          |
-
-| `SLEWING`  | 지정 좌표로 이동 중                           |
-
-| `TRACKING` | 목표 추적 중 (관측 상태)                      |
-
-| `FAULT`    | 장비 이상. `RESET` 전까지 이동·추적 명령 거부 |
-
-
-
-\### 5.2 상태 전이
-
-
-
-| 현재 | 이벤트                                            | 다음     |
-
-| ---- | ------------------------------------------------- | -------- |
-
-| `IDL | `CMD,SLEW` 수락                                   | `SLEWING |
-
-| E`   |                                                   |  `       |
-
-| `IDL | `CMD,TRACK` 수락                                  | `TRACKIN |
-
-| E`   |                                                   | G`       |
-
-| `SLE | 목표 도착                                         | `TRACKIN |
-
-|  WIN |                                                   | G`       |
-
-| G `  |                                                   |          |
-
-| `SLE | `CMD,ABORT`                                       | `IDLE`   |
-
-|  WIN |                                                   |          |
-
-| G `  |                                                   |          |
-
-| `TRA |                                                   |          |
-
-|  CKI |                                                   |          |
-
-|  NG` |                                                   |          |
-
-| `SLE | 인터록 발동                                       | `IDLE`   |
-
-|  WIN |                                                   | (+ 돔    |
-
-| G `  |                                                   | 닫기,    |
-
-| `TRA |                                                   | `ILK=1`  |
-
-|  CKI |                                                   | )        |
-
-|  NG` |                                                   |          |
-
-| `IDL | 인터록 발동                                       | `IDLE`   |
-
-| E`   |                                                   | 유지 (+  |
-
-|      |                                                   | 돔 닫기, |
-
-|      |                                                   | `ILK=1`  |
-
-|      |                                                   | )        |
-
-| 임의 | 장비 이상 (`TEMP ≥ +5.0 °C`, 9.1)                 | `FAULT`  |
-
-| `FAU | `CMD,RESET` 수락 (`TEMP < 0.0 °C`일 때만. 아니면  | `IDLE`   |
-
-|  LT` | `ERR,CODE=NOT\_CLEARED` )                          |          |
-
-
+| 현재 | 이벤트 | 다음 |
+| --- | --- | --- |
+| `IDLE` | `CMD,SLEW` 수락 | `SLEWING` |
+| `IDLE` | `CMD,TRACK` 수락 | `TRACKING` |
+| `SLEWING` | 목표 도착 | `TRACKING` |
+| `SLEWING` `TRACKING` | `CMD,ABORT` | `IDLE` |
+| `SLEWING` `TRACKING` | 인터록 발동 | `IDLE` (+ 돔 닫기, `ILK=1`) |
+| `IDLE` | 인터록 발동 | `IDLE` 유지 (+ 돔 닫기, `ILK=1`) |
+| 임의 | 장비 이상 (`TEMP ≥ +5.0 °C`, 9.1) | `FAULT` |
+| `FAULT` | `CMD,RESET` 수락 (`TEMP < 0.0 °C`일 때만. 아니면 `ERR,CODE=NOT_CLEARED`) | `IDLE` |
 
 부기 규칙:
 
+- `SLEWING` 중 새 `CMD,SLEW`는 `BUSY`로 거부한다. 좌표를 바꾸려면 `ABORT` 후 재명령.
+- 이동 속도(초안): 시뮬레이터가 **최대 2 deg/s**로 선형 이동한다.
+- `FAULT` 중 인터록이 발동하면 `FAULT`를 유지한 채 돔 닫기·`ILK=1`만 수행한다 (6장).
+- `RESET`은 `FAULT`와 `ILK`를 **함께** 해제하려 시도한다. 둘 중 하나라도 회복 전이면 `NOT_CLEARED`로 거부하고 어느 것도 해제하지 않는다.
 
+### 6장 안전 인터록 (M2 관련 부분)
 
-\- `SLEWING` 중 새 `CMD,SLEW`는 `BUSY`로 거부한다. 좌표를 바꾸려면 `ABORT` 후 재명령.
+- 인터록은 장비 측(Server)에서 수행한다.
+- 기본 한계값(초안, 시뮬레이터 옵션으로 변경): 습도 `HUM ≥ 85`, 풍속 `WIND ≥ 12.0`.
+- **`STATE`와 무관하게** 발동한다 (`IDLE` 중에도 돔은 닫는다). 이미 `ILK=1`이면 재발동과 `EVT` 중복 송신은 하지 않는다.
+- 발동 시 서버 동작 (순서대로):
+  1. 이동·추적 중이면 중단 → `STATE=IDLE` (`IDLE`이면 그대로, `FAULT`이면 `FAULT` 유지)
+  2. 돔 닫기 시작 (`DOME=MOVING` → `CLOSED`). 이미 `CLOSED`면 생략
+  3. `ILK=1` 래치
+  4. `EVT,INTERLOCK,ACTIVE,REASON=HUM|WIND` 송신
+- 해제 조건: 습도·풍속이 한계 아래로 회복(`HUM < 85`, `WIND < 12.0`)**되고** 클라이언트가 `CMD,RESET`을 보낸 뒤에만 `ILK=0`. 회복 전에 `RESET`을 받으면 `NOT_CLEARED`로 거부. 자동 해제 금지.
+- `ILK=1` 동안 `SLEW`, `TRACK`, `OPEN_DOME`은 `INTERLOCK`으로 거부한다.
 
-\- 이동 속도(초안): 시뮬레이터가 \*\*최대 2 deg/s\*\*로 선형 이동한다.
+### 7.1 명령 목록
 
-\- `FAULT` 중 인터록이 발동하면 `FAULT`를 유지한 채 돔 닫기·`ILK=1`만 수행한다 (6장).
+| 명령 | 인자 | 설명 | 허용 상태 |
+| --- | --- | --- | --- |
+| `SLEW` | `ALT`, `AZ` | 지정 좌표로 이동 | `IDLE` |
+| `TRACK` | – | 현재 좌표 추적 시작 | `IDLE` |
+| `ABORT` | – | 이동·추적 중단 | `SLEWING` `TRACKING` |
+| `OPEN_DOME` | – | 돔 열기 | `ILK=0` |
+| `CLOSE_DOME` | – | 돔 닫기 | 항상 |
+| `RESET` | – | `FAULT`/인터록 해제 (원인이 회복된 경우에만, 5.2·6장) | `FAULT` 또는 `ILK=1` |
 
-\- `RESET`은 `FAULT`와 `ILK`를 \*\*함께\*\* 해제하려 시도한다. 둘 중 하나라도 회복 전이면 `NOT\_CLEARED`로 거부하고 어느 것도 해제하지 않는다.
+인자 범위: `ALT` 0 ~ 90, `AZ` 0 ≤ AZ < 360. 범위 밖은 `OUT_OF_RANGE`.
 
-
-
-\### 6장 안전 인터록 (M2 관련 부분)
-
-
-
-\- 인터록은 장비 측(Server)에서 수행한다.
-
-\- 기본 한계값(초안, 시뮬레이터 옵션으로 변경): 습도 `HUM ≥ 85`, 풍속 `WIND ≥ 12.0`.
-
-\- \*\*`STATE`와 무관하게\*\* 발동한다 (`IDLE` 중에도 돔은 닫는다). 이미 `ILK=1`이면 재발동과 `EVT` 중복 송신은 하지 않는다.
-
-\- 발동 시 서버 동작 (순서대로):
-
-&#x20; 1. 이동·추적 중이면 중단 → `STATE=IDLE` (`IDLE`이면 그대로, `FAULT`이면 `FAULT` 유지)
-
-&#x20; 2. 돔 닫기 시작 (`DOME=MOVING` → `CLOSED`). 이미 `CLOSED`면 생략
-
-&#x20; 3. `ILK=1` 래치
-
-&#x20; 4. `EVT,INTERLOCK,ACTIVE,REASON=HUM|WIND` 송신
-
-\- 해제 조건: 습도·풍속이 한계 아래로 회복(`HUM < 85`, `WIND < 12.0`)\*\*되고\*\* 클라이언트가 `CMD,RESET`을 보낸 뒤에만 `ILK=0`. 회복 전에 `RESET`을 받으면 `NOT\_CLEARED`로 거부. 자동 해제 금지.
-
-\- `ILK=1` 동안 `SLEW`, `TRACK`, `OPEN\_DOME`은 `INTERLOCK`으로 거부한다.
-
-
-
-\### 7.1 명령 목록
-
-
-
-| 명령         | 인자 | 설명                              | 허용 상태 |
-
-| ------------ | ---- | --------------------------------- | --------- |
-
-| `SLEW`       | `ALT | 지정 좌표로 이동                  | `IDLE`    |
-
-|              |  ` , |                                   |           |
-
-|              | `AZ` |                                   |           |
-
-| `TRACK`      | –    | 현재 좌표 추적 시작               | `IDLE`    |
-
-| `ABORT`      | –    | 이동·추적 중단                    | `SLEWING` |
-
-|              |      |                                   | `TRACKING |
-
-|              |      |                                   |  `        |
-
-| `OPEN\_DOME`  | –    | 돔 열기                           | `ILK=0`   |
-
-| `CLOSE\_DOME` | –    | 돔 닫기                           | 항상      |
-
-| `RESET`      | –    | `FAULT` /인터록 해제 (원인이      | `FAULT`   |
-
-|              |      | 회복된 경우에만, 5.2·6장)         | 또는      |
-
-|              |      |                                   | `ILK=1`   |
-
-
-
-인자 범위: `ALT` 0 \~ 90, `AZ` 0 ≤ AZ < 360. 범위 밖은 `OUT\_OF\_RANGE`.
-
-
-
-\### 7.2 형식과 ERR 코드
-
-
+### 7.2 형식과 ERR 코드
 
 ```
-
 C→S  CMD,SLEW,ID=17,ALT=60,AZ=200
-
 S→C  ACK,SLEW,OK,ID=17
-
 S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
-
 ```
 
+| CODE | 의미 |
+| --- | --- |
+| `BUSY` | 현재 상태에서 수행 불가 (이동 중 등) |
+| `INVALID_ARG` | 인자 누락·형식 오류 |
+| `OUT_OF_RANGE` | 인자 범위 초과 |
+| `INTERLOCK` | 인터록 래치 중 |
+| `FAULT` | 장비 FAULT 상태 |
+| `UNKNOWN_CMD` | 정의되지 않은 명령 |
+| `NOT_CLEARED` | `RESET` 시 해제 조건 미회복 (5.2, 6장) |
 
+### 3장·7.3 중 서버 처리에 관련된 규칙
 
-| CODE           | 의미                                   |
+- 형식 위반 줄은 **무시하고 로그에 남긴다. 연결은 끊지 않는다.** 1줄 최대 256바이트, 종단 `\n` (`\r`이 있으면 제거).
+- 서버는 최근 처리한 `ID` 32개를 기억한다. 같은 `ID`의 `CMD`가 다시 오면 **다시 실행하지 않고** 저장해 둔 `ACK`를 재송신한다. 캐시는 **접속(세션) 단위**이며 접속이 끊기면 비운다.
 
-| -------------- | -------------------------------------- |
+### 8장 EVT
 
-| `BUSY`         | 현재 상태에서 수행 불가 (이동 중 등)   |
-
-| `INVALID\_ARG`  | 인자 누락·형식 오류                    |
-
-| `OUT\_OF\_RANGE` | 인자 범위 초과                         |
-
-| `INTERLOCK`    | 인터록 래치 중                         |
-
-| `FAULT`        | 장비 FAULT 상태                        |
-
-| `UNKNOWN\_CMD`  | 정의되지 않은 명령                     |
-
-| `NOT\_CLEARED`  | `RESET` 시 해제 조건 미회복 (5.2, 6장) |
-
-
-
-\### 3장·7.3 중 서버 처리에 관련된 규칙
-
-
-
-\- 형식 위반 줄은 \*\*무시하고 로그에 남긴다. 연결은 끊지 않는다.\*\* 1줄 최대 256바이트, 종단 `\\n` (`\\r`이 있으면 제거).
-
-\- 서버는 최근 처리한 `ID` 32개를 기억한다. 같은 `ID`의 `CMD`가 다시 오면 \*\*다시 실행하지 않고\*\* 저장해 둔 `ACK`를 재송신한다. 캐시는 \*\*접속(세션) 단위\*\*이며 접속이 끊기면 비운다.
-
-
-
-\### 8장 EVT
-
-
-
-| 이벤트      | 예                                     | 발생 시점    |
-
-| ----------- | -------------------------------------- | ------------ |
-
-| `SLEW`      | `EVT,SLEW,DONE,ALT=60.0,AZ=200.0`      | 이동 완료    |
-
-| `INTERLOCK` | `EVT,INTERLOCK,ACTIVE,REASON=HUM`      | 인터록 발동  |
-
-| `INTERLOCK` | `EVT,INTERLOCK,CLEARED`                | `RESET`      |
-
-|             |                                        | 으로해제     |
-
-| `FAULT`     | `EVT,FAULT,ACTIVE,REASON=CCD\_OVERTEMP` | FAULT 진입   |
-
-
+| 이벤트 | 예 | 발생 시점 |
+| --- | --- | --- |
+| `SLEW` | `EVT,SLEW,DONE,ALT=60.0,AZ=200.0` | 이동 완료 |
+| `INTERLOCK` | `EVT,INTERLOCK,ACTIVE,REASON=HUM` | 인터록 발동 |
+| `INTERLOCK` | `EVT,INTERLOCK,CLEARED` | `RESET`으로 해제 |
+| `FAULT` | `EVT,FAULT,ACTIVE,REASON=CCD_OVERTEMP` | FAULT 진입 |
 
 `EVT`는 `ACK` 없이 송신하며, 유실돼도 다음 `DATA`의 `STATE`·`ILK`로 복구할 수 있어야 한다.
 
+### 11장 중 M2 관련
 
+- 무응답의 정의: `ack` = 명령은 실행하되 `ACK`만 송신하지 않는다 / `cmd` = 수신 자체를 버린다. 기본 유형 `both`는 두 유형을 50%씩 무작위로 섞는다.
+- `--drop-rate`는 **기본 0** (이 작업에서 변경). Retry 검증 시 `0.03` 등을 지정한다.
+- `ALT`, `AZ`: `SLEWING` 중 최대 2 deg/s 선형 이동, 도착 시 목표값에 스냅. `AZ`는 최단 경로 회전.
+- `TRACKING` 중 `AZ`는 초당 0.004 deg 증가.
 
-\### 11장 중 M2 관련
+## 2. (상태 × 명령) → 결과
 
+응답은 모두 `ACK,<명령>,OK|ERR,ID=n[,CODE=...]` 형식이다. 상태가 바뀌지 않는 거부는 "상태 불변"이다.
 
+| 상태 | SLEW | TRACK | ABORT | RESET |
+| --- | --- | --- | --- | --- |
+| `IDLE` (ILK=0) | OK → `SLEWING` [ICD] | OK → `TRACKING` [ICD] | ERR `BUSY` [ICD 7.1, 결정] | ERR `BUSY` [ICD 7.1, 결정] |
+| `IDLE` (ILK=1) | ERR `INTERLOCK` [ICD 6장] | ERR `INTERLOCK` [ICD 6장] | ERR `BUSY` [ICD 7.1, 결정] | 회복됐으면 OK(`ILK=0`, `IDLE` 유지), 아니면 ERR `NOT_CLEARED` [ICD 6장] |
+| `SLEWING` | ERR `BUSY` [ICD 5.2] | ERR `BUSY` [ICD 7.1, 결정] | OK → `IDLE` [ICD 5.2] | ERR `BUSY` [ICD 7.1, 결정] |
+| `TRACKING` | ERR `BUSY` [ICD 7.1, 결정] | ERR `BUSY` [ICD 7.1, 결정] | OK → `IDLE` [ICD 5.2] | ERR `BUSY` [ICD 7.1, 결정] |
+| `FAULT` | ERR `FAULT` [ICD 5.1, 결정] | ERR `FAULT` [ICD 5.1, 결정] | ERR `FAULT` [결정] | 회복됐으면 OK → `IDLE`, 아니면 ERR `NOT_CLEARED` (어느 것도 해제 안 함) [ICD 5.2] |
 
-\- 무응답의 정의: `ack` = 명령은 실행하되 `ACK`만 송신하지 않는다 / `cmd` = 수신 자체를 버린다. 기본 유형 `both`는 두 유형을 50%씩 무작위로 섞는다.
-
-\- `--drop-rate`는 \*\*기본 0\*\* (이 작업에서 변경). Retry 검증 시 `0.03` 등을 지정한다.
-
-\- `ALT`, `AZ`: `SLEWING` 중 최대 2 deg/s 선형 이동, 도착 시 목표값에 스냅. `AZ`는 최단 경로 회전.
-
-\- `TRACKING` 중 `AZ`는 초당 0.004 deg 증가.
-
-
-
-\## 2. (상태 × 명령) → 결과
-
-
-
-응답은 모두 `ACK,<명령>,OK|ERR,ID=n\[,CODE=...]` 형식이다. 상태가 바뀌지 않는 거부는 "상태 불변"이다.
-
-
-
-| 상태 | SLEW      | TRACK    | ABORT    | RESET                      |
-
-| ---- | --------- | -------- | -------- | -------------------------- |
-
-| `IDL | OK →      | OK →     | ERR      | ERR `BUSY` \[ICD 7.1, 결정] |
-
-| E`   | `SLE WING | `TRAC KI | `BUSY `  |                            |
-
-| (ILK |  ` \[ICD ] |  NG`     | \[ICD     |                            |
-
-| =0)  |           | \[ICD]    | 7.1,     |                            |
-
-|      |           |          | 결정]    |                            |
-
-| `    | ERR       | ERR      | ERR      | 회복됐으면 OK(`ILK=0`,     |
-
-| IDL  |           |          |          | `IDLE` 유지),              |
-
-| E`   | ` INT ERL | ` INTERL | `BUSY `  | 아니면 ERR `NOT\_CLEARED`   |
-
-| (ILK | O CK`     | OCK `    | \[ICD     | \[ICD 6장]                  |
-
-| =1)  | \[ICD 6장] | \[ICD     | 7.1,     |                            |
-
-|      |           | 6장]     | 결정]    |                            |
-
-| `SLE | ERR       | ERR      | OK →     | ERR `BUSY` \[ICD 7.1, 결정] |
-
-|  WIN | `BUSY`    | `BUSY `  | `IDLE `  |                            |
-
-| G `  | \[ICD 5.2] | \[ICD     | \[ICD     |                            |
-
-|      |           | 7.1,     | 5.2]     |                            |
-
-|      |           | 결정]    |          |                            |
-
-| `TRA | ERR       | ERR      | OK →     | ERR `BUSY` \[ICD 7.1, 결정] |
-
-|  CKI | `BUSY`    | `BUSY `  | `IDLE `  |                            |
-
-|  NG` | \[ICD 7.1, | \[ICD     | \[ICD     |                            |
-
-|      | 결정 ]    | 7.1,     | 5.2]     |                            |
-
-|      |           | 결정]    |          |                            |
-
-| `    | ERR       | ERR      | ERR      | 회복됐으면 OK → `IDLE` ,   |
-
-| FAU  |           |          |          | 아니면 ERR                 |
-
-| LT`  | `FAU LT`  | `FAULT`  | `FAULT`  | `NOT\_CLEARED` (어느        |
-
-|      | \[ICD 5.1, | \[ICD     | \[결정 ]  | 것도해제 안 함) \[ICD 5.2]  |
-
-|      | 결정 ]    | 5.1,     |          |                            |
-
-|      |           | 결정]    |          |                            |
-
-
-
-\- `SLEWING` 상태에서 `ILK=1`은 발생하지 않는다 (인터록 발동 시 `IDLE`로 내려간다).
-
-\- `RESET` 회복 조건: `FAULT` 중이면 `TEMP < 0.0 °C`, `ILK=1`이면 `HUM < 85` 그리고 `WIND < 12.0`. \*\*활성인 조건이 하나라도 미회복이면\*\* `NOT\_CLEARED`이고 아무것도 해제하지 않는다.
-
+- `SLEWING` 상태에서 `ILK=1`은 발생하지 않는다 (인터록 발동 시 `IDLE`로 내려간다).
+- `RESET` 회복 조건: `FAULT` 중이면 `TEMP < 0.0 °C`, `ILK=1`이면 `HUM < 85` 그리고 `WIND < 12.0`. **활성인 조건이 하나라도 미회복이면** `NOT_CLEARED`이고 아무것도 해제하지 않는다.
 - `OPEN_DOME`(`FAULT`면 `FAULT`, `ILK=1`이면 `INTERLOCK`, 그 외 OK)과 `CLOSE_DOME`(항상 OK)은 결정 #11로 M2 상태 머신 범위에 포함했다. 두 명령 모두 `STATE`를 바꾸지 않는다.
 
 
