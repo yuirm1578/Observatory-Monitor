@@ -185,7 +185,7 @@ S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
 20. **SYS 줄 내용** — 타임스탬프와 `SYS` 접두어는 나중에 로그 싱크가 붙이고, 콜백에는 본문만 넘긴다.
     - `TIMEOUT id=n attempt=k` (ICD 10.1 예시와 같은 형식)
     - `FAILED id=n reason=TIMEOUT attempts=3`
-    - `ACK_IGNORED id=n name=X reason=NO_PENDING|ID_MISMATCH|NAME_MISMATCH`
+    - `ACK_IGNORED id=n name=X reason=NO_PENDING|ID_MISMATCH|NAME_MISMATCH|DUPLICATE` (`DUPLICATE`: 결과가 이미 정해진 뒤 같은 명령의 `ACK`가 또 옴, #18. 2026-12-20 커밋 3에서 추가)
     - `ACK_INVALID reason=...` (`ACK`로 시작하지만 형식이 틀린 줄)
 
     [ICD 10.1 형식 근거, 나머지 키는 결정]
