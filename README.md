@@ -178,7 +178,7 @@ dotnet test ObservatoryMonitor.slnx
 | 송신 직렬화 | 13 | 실제 루프백 소켓으로 동시 송신·끊김·취소 확인 (`Session` 8, 테스트 도우미 5) |
 | 시나리오 | 27 | 옵션 파싱, 기존 출력 보존, 발동 시점, 인터록·`FAULT` 경계값, 돔 닫힘 시간 |
 
-`Observatory.Tests`에는 M4 통합 테스트 자리로 둔 빈 테스트가 1개 있어 `dotnet test` 합계는 353개로 나옵니다.
+`Observatory.Tests`에는 M4 통합 테스트 자리로 둔 빈 테스트가 1개, `Observatory.Core.Tests`에는 아직 구현하지 않은 CMD/ACK 매칭·Timeout·Retry 테스트 자리 5개(Skip)가 있어 `dotnet test` 합계는 358개(통과 353, 건너뜀 5)로 나옵니다.
 
 - **단위** (M3·M5 예정): 알람 히스테리시스, 3σ 경계 케이스
 - **통합** (M4 예정, 시뮬레이터를 같은 프로세스에서 임의 포트로 띄움):
