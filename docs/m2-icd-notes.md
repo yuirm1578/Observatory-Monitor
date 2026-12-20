@@ -164,11 +164,55 @@ S→C  ACK,SLEW,ERR,ID=17,CODE=BUSY
 
 
 
+### 클라이언트 명령 (M2 블록 2, 2026-12-20)
+
+#13~#23은 `Observatory.Core`의 명령 클라이언트(CMD 송신·ACK 매칭·Timeout·Retry) 결정이다. 근거는 ICD v0.2.4 7.2~7.4와 10.1이다. 실제 연결 송신, 원문 로그 파일, `COMM_TIMEOUT` 알람, 재접속은 이 범위 밖이다.
+
+13. **소켓을 모르는 클라이언트** — `CommandClient`는 생성자로 줄 송신 함수(`Func<string, CancellationToken, Task>`), `TimeProvider`, 옵션(Timeout·최대 시도 횟수), SYS 줄 콜백(`Action<string>?`)을 받는다. 받은 줄은 `bool TryHandleLine(string line)`으로 넘겨받고, `ACK` 줄이면 매칭 여부와 상관없이 true를 돌려준다. 이유: ACK 매칭·Timeout·Retry를 소켓 없이 가짜 송신기와 가짜 시계로 테스트하기 위해서다. [결정, ICD 변경 없음]
+
+14. **매칭 기준은 `ID`와 `NAME` 둘 다** — 대기 중인 명령과 `ID`, 명령 이름이 모두 같을 때만 짝짓는다. `ACK,TRACK,OK,ID=17`은 대기 중인 `SLEW` `ID=17`에 붙이지 않고 무시한 뒤 SYS 줄을 남긴다(#20). [ICD 7.2 `ACK`는 같은 `ID`를 되돌려준다, 이름 확인은 결정]
+
+15. **`ID`는 연결마다 1부터 증가** — `CommandClient`는 연결 하나에 하나씩 만든다. ICD 7.3의 서버 `ID` 캐시가 접속(세션) 단위인 것과 같은 범위다. 재시도 때는 처음 보낸 줄을 **문자열 그대로** 다시 보낸다(`ID` 재사용). [ICD 7.2·7.3, 생성 단위는 결정]
+
+16. **in-flight 중 새 명령은 즉시 거부** — 큐는 두지 않는다. 대기 중인 명령이 있으면(재시도 중 포함) 줄을 보내지 않고 `ID`도 쓰지 않으며 `InFlightRejected`를 돌려준다. 버튼을 막는 것은 UI(IsBusy)의 몫이고, 이 거부는 안전망이다. [ICD 7.4 "비활성화하거나 큐", 거부를 고른 것은 결정]
+
+17. **타이머는 줄을 보내기 직전에 건다** — 대기 상태(`ID`, `NAME`, 결과를 받을 `TaskCompletionSource`)는 첫 송신 **전에** lock 안에서 등록한다. 시도마다 `Task.Delay(timeout, timeProvider, ct)`를 먼저 만들고, 보낸 다음 ACK와 타이머 중 먼저 끝나는 쪽을 기다린다. ACK가 이기면 그 시도의 타이머는 취소한다. `TaskCompletionSource`는 `RunContinuationsAsynchronously`로 만든다. 이유: 송신 도중에 ACK가 먼저 와도 짝을 잃지 않고, 가짜 시계 테스트가 "보낸 줄을 받은 뒤 `Advance`" 순서로 경합 없이 돈다. [결정]
+
+18. **같은 `ID`의 `ACK`는 몇 번째 시도 중에 와도 성공** — 서버의 멱등 캐시(ICD 7.3)가 재실행을 막기 때문이다. `ERR` `ACK`도 응답이므로 재시도하지 않고 `DeviceError(CODE)`로 끝낸다. 같은 `ACK`가 두 번 와도 결과는 한 번만 정해진다. [ICD 7.3 근거, 결정]
+
+19. **대기가 끝난 뒤 온 `ACK`는 무시** — 결과를 바꾸지 않고 SYS 줄만 남긴다. 3회 실패 뒤 늦게 온 `ACK`도 같다. "ACK만 유실됐는지"는 M4 Recovery에서 `DATA`의 `STATE`로 판단한다(ICD 7.3 Recovery 2). [결정]
+
+20. **SYS 줄 내용** — 타임스탬프와 `SYS` 접두어는 나중에 로그 싱크가 붙이고, 콜백에는 본문만 넘긴다.
+    - `TIMEOUT id=n attempt=k` (ICD 10.1 예시와 같은 형식)
+    - `FAILED id=n reason=TIMEOUT attempts=3`
+    - `ACK_IGNORED id=n name=X reason=NO_PENDING|ID_MISMATCH|NAME_MISMATCH`
+    - `ACK_INVALID reason=...` (`ACK`로 시작하지만 형식이 틀린 줄)
+
+    [ICD 10.1 형식 근거, 나머지 키는 결정]
+
+21. **취소와 송신 예외** — 어느 경우든 대기 상태를 비우고 예외를 그대로 올린다(`OperationCanceledException`, `IOException` 등). 결과(`CommandResult`)로 바꾸지 않는다. [결정]
+
+22. **CMD 숫자 서식** — `SLEW`의 `ALT`/`AZ`는 `InvariantCulture`의 고정 소수점(`0.##`)으로 쓴다. 기본 서식은 아주 작은 값을 `1E-05`처럼 지수로 써서 시뮬레이터가 `INVALID_ARG`로 거부한다(결정 #12). `NaN`·`Infinity`는 줄을 만들 때 거부한다(예외). 정수 값은 소수점 없이 나간다: `Slew(60, 200)`, `ID=17` → `CMD,SLEW,ID=17,ALT=60,AZ=200` (ICD 7.2 예시). [ICD 3장·7.2, 결정 #12의 클라이언트 쪽 짝]
+
+23. **반올림 자리는 소수 둘째 자리** — `0.##`은 소수 둘째 자리까지 남기고 셋째 자리에서 반올림한다(중간값은 0에서 먼 쪽). .NET 10(SDK 10.0.116)에서 확인한 값:
+
+    | 입력 | 출력 | 메모 |
+    | --- | --- | --- |
+    | `60.125` | `60.13` | |
+    | `2.675` | `2.68` | |
+    | `359.994` | `359.99` | |
+    | `359.996` | `360` | 서버가 `OUT_OF_RANGE`로 거부 (0 ≤ AZ < 360) |
+    | `-0.001` | `-0` | 서버가 0으로 받음 (결정 #12) |
+    | `1E-05` | `0` | 지수 표기 없음 |
+
+    줄을 만드는 쪽은 범위를 검사하지 않는다. 반올림 결과가 범위 밖이면 서버의 `OUT_OF_RANGE` 응답을 그대로 받는다. 이유: 0.01° 단위는 이 장비 모델에서 충분하고(`DATA`의 `ALT`/`AZ`는 소수 첫째 자리), 자릿수를 늘려도 경계 반올림 문제는 위치만 옮겨 간다. 테스트는 위 표의 줄을 골든 샘플로 쓴다. [결정]
+
+
 \## 4. 구현 전에 확인할 점
 
 
 
-\- \*\*ICD 표기 불일치:\*\* 6장의 `ERR=INTERLOCK`과 `ACK,RESET,ERR,CODE=NOT\_CLEARED`(`ID` 없음)는 7.2 형식(`ACK,<NAME>,ERR,ID=n,CODE=...`)으로 해석한다. v0.3에서 정정한다.
+\- \*\*ICD 표기 불일치:\*\* 6장의 `ERR=INTERLOCK`과 `ACK,RESET,ERR,CODE=NOT\_CLEARED`(`ID` 없음)는 7.2 형식(`ACK,<NAME>,ERR,ID=n,CODE=...`)으로 해석한다. → ICD v0.2.4(2026-12-20)에서 정정했다.
 
 \- \*\*`SLEWING` 중 `FAULT` 진입:\*\* ICD에 이동 처리 규정이 없다. 이동 정지·위치 유지로 가정한다 (인터록은 6장에서 "이동 중단"이 명시되어 있다).
 
