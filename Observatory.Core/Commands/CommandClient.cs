@@ -6,21 +6,32 @@ namespace Observatory.Core.Commands;
 /// 보낸 <c>CMD</c>와 받은 <c>ACK</c>를 <c>ID</c>로 짝짓는다 (ICD 7.2). 대기 중인 명령은 최대 1개다 (ICD 7.4).
 /// 소켓을 모른다: 줄 송신 함수를 주입받고, 받은 줄은 <see cref="TryHandleLine"/>으로 넘겨받는다 (결정 #13).
 /// 연결 하나에 하나씩 만든다. <c>ID</c>는 1부터 증가한다 (결정 #15).
+/// 응답이 없으면 같은 줄을 최대 <see cref="CommandClientOptions.MaxAttempts"/>회 보낸다 (ICD 7.3).
 /// </summary>
 public sealed class CommandClient
 {
     private readonly Func<string, CancellationToken, Task> _sendLine;
+    private readonly TimeProvider _time;
+    private readonly CommandClientOptions _options;
     private readonly Action<string>? _sysLog;
     private readonly Lock _gate = new();
     private int _lastId;
     private PendingCommand? _pending;
 
     /// <param name="sendLine">줄 하나를 보낸다. 종단 <c>\n</c>은 보내는 쪽이 붙인다.</param>
+    /// <param name="timeProvider">Timeout 타이머의 시계. 테스트에서는 가짜 시계를 넣는다.</param>
+    /// <param name="options">null이면 <see cref="CommandClientOptions.Default"/> (ICD 7.3 기본값).</param>
     /// <param name="sysLog">SYS 줄 본문을 받는다 (결정 #20). 타임스탬프와 <c>SYS</c> 접두어는 로그 싱크가 붙인다.</param>
-    public CommandClient(Func<string, CancellationToken, Task> sendLine, Action<string>? sysLog = null)
+    public CommandClient(Func<string, CancellationToken, Task> sendLine, TimeProvider timeProvider, CommandClientOptions? options = null, Action<string>? sysLog = null)
     {
         ArgumentNullException.ThrowIfNull(sendLine);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        options ??= CommandClientOptions.Default;
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(options.ResponseTimeout, TimeSpan.Zero, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.MaxAttempts, 1, nameof(options));
         _sendLine = sendLine;
+        _time = timeProvider;
+        _options = options;
         _sysLog = sysLog;
     }
 
@@ -49,11 +60,20 @@ public sealed class CommandClient
 
         try
         {
-            await _sendLine(pending.Line, ct);
-            var ack = await pending.Ack.Task.WaitAsync(ct);
-            return ack.Result == AckResult.Ok
-                ? new CommandResult(CommandOutcome.Ok, pending.Id, 1, null)
-                : new CommandResult(CommandOutcome.DeviceError, pending.Id, 1, ack.Code);
+            for (var attempt = 1; attempt <= _options.MaxAttempts; attempt++)
+            {
+                if (await TryAttemptAsync(pending, ct) is { } ack)
+                {
+                    return ack.Result == AckResult.Ok
+                        ? new CommandResult(CommandOutcome.Ok, pending.Id, attempt, null)
+                        : new CommandResult(CommandOutcome.DeviceError, pending.Id, attempt, ack.Code);
+                }
+
+                _sysLog?.Invoke($"TIMEOUT id={pending.Id} attempt={attempt}");
+            }
+
+            _sysLog?.Invoke($"FAILED id={pending.Id} reason=TIMEOUT attempts={_options.MaxAttempts}");
+            return new CommandResult(CommandOutcome.TimedOut, pending.Id, _options.MaxAttempts, null);
         }
         finally
         {
@@ -65,6 +85,35 @@ public sealed class CommandClient
                     _pending = null;
                 }
             }
+        }
+    }
+
+    /// <summary>시도 한 번: 줄을 보내고 ACK를 기다린다. 응답 Timeout이 지나면 null.</summary>
+    private async Task<AckLine?> TryAttemptAsync(PendingCommand pending, CancellationToken ct)
+    {
+        // 결정 #17: 타이머를 송신 전에 건다. 테스트가 보낸 줄을 받은 뒤 Advance하면 타이머는 이미 걸려 있다
+        using var timerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var timer = Task.Delay(_options.ResponseTimeout, _time, timerCts.Token);
+        try
+        {
+            // 재시도 때도 처음 만든 줄을 문자열 그대로 보낸다 (결정 #15)
+            await _sendLine(pending.Line, ct);
+            await Task.WhenAny(pending.Ack.Task, timer);
+
+            // ACK와 타이머가 함께 끝났으면 ACK를 고른다 (결정 #18)
+            if (pending.Ack.Task.IsCompleted)
+            {
+                return await pending.Ack.Task;
+            }
+
+            // 취소로 타이머가 끝난 경우: 결정 #21
+            ct.ThrowIfCancellationRequested();
+            return null;
+        }
+        finally
+        {
+            // ACK가 이겼거나 송신이 실패했으면 이 시도의 타이머를 멈춘다
+            await timerCts.CancelAsync();
         }
     }
 
