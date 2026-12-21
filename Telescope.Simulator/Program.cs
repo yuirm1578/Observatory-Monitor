@@ -43,10 +43,6 @@ catch (OperationCanceledException)
 {
     // Ctrl+C
 }
-finally
-{
-
-}
 
 Console.WriteLine("[sim] 종료");
 return 0;

@@ -124,7 +124,6 @@ public sealed class SimulatorHost(Options options, TimeSpan dataInterval) : IDis
     public void Dispose()
     {
         _listener?.Stop();
-        throw new NotImplementedException();
     }
 
 
