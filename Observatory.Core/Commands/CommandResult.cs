@@ -10,6 +10,9 @@ public enum CommandOutcome
     /// <summary><c>ACK,..,ERR</c>를 받았다. 코드는 <see cref="CommandResult.ErrorCode"/>.</summary>
     DeviceError,
 
+    /// <summary>최대 시도 횟수만큼 보냈지만 응답이 없었다 (ICD 7.3 <c>FAILED(TIMEOUT)</c>).</summary>
+    TimedOut,
+
     /// <summary>대기 중인 명령이 있어 보내지 않았다 (ICD 7.4, 결정 #16). <c>ID</c>도 쓰지 않았다.</summary>
     InFlightRejected,
 }
