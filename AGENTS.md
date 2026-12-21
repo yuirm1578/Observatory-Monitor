@@ -24,8 +24,8 @@
 | --- | --- | --- | --- |
 | `Telescope.Simulator` | 콘솔 (`net10.0`) | 없음 | 장비 대역. TCP 서버(기본 5000, 동시 1접속), 1초 주기 `DATA`, 시나리오(`normal`·`storm`·`ccd-fault`), 상태 머신(`StateMachine/`), 송신 직렬화(`Net/Session`) |
 | `Telescope.Simulator.Tests` | xUnit | Simulator | 상태 머신·명령 검증·`Session`·시나리오 테스트 |
-| `Observatory.Core` | 라이브러리 (`net10.0`) | 없음 | 클라이언트 공통 로직: 연결(`DeviceConnection`), DATA 파서(`DataLineParser`). UI를 모른다 |
-| `Observatory.Core.Tests` | xUnit | Core | DATA 파서 테스트 (ICD 예제 줄 골든 샘플) |
+| `Observatory.Core` | 라이브러리 (`net10.0`) | 없음 | 클라이언트 공통 로직: 연결(`DeviceConnection`), DATA 파서(`DataLineParser`), 명령 클라이언트(`Commands/CommandClient`, CMD·ACK 줄). UI를 모른다 |
+| `Observatory.Core.Tests` | xUnit | Core | DATA·CMD·ACK 줄 테스트 (ICD 예제 줄 골든 샘플), 명령 클라이언트 테스트 (가짜 송신기·가짜 시계) |
 | `Observatory.Monitor.Wpf` | WPF (`net10.0-windows`) | Core | View·ViewModel만. MVVM 기반(`ObservableObject`·`RelayCommand`)은 직접 구현 |
 | `Observatory.Monitor.Probe` | 콘솔 | Core | Core 연결을 콘솔에서 확인하는 도구 |
 | `Observatory.Tests` | xUnit | Simulator | 통합 테스트 자리 (M4에서 채움) |
