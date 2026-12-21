@@ -68,6 +68,28 @@ public sealed class Session : IAsyncDisposable
         await _writer.FlushAsync(ct);
     }
 
+    /// 받은 줄을 순서대로 onLine에 넘긴다. 끝나면(EOF·끊김·취소) Closed를 취소한다.
+    /// 예외를 밖으로 던지지 않는다. 루프가 끝났다는 것 자체가 종료 신호다.
+    public async Task RunReceiveLoopAsync(Func<string, Task> onLine, CancellationToken ct)
+    {
+        try
+        {
+            while (true)
+            {
+                string? line = await _reader.ReadLineAsync(ct);  // \r 제거는 ReadLineAsync가 해 줌 (ICD 2장)
+                if (line is null) { break; }              // 상대가 닫음
+                await onLine(line);
+            }
+
+        }
+        catch (IOException) { }
+        catch (ObjectDisposedException) { }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _closed.Cancel();
+        }
+    }
     public async ValueTask DisposeAsync()
     {
         _closed.Cancel();
