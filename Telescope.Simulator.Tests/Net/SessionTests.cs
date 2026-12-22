@@ -135,4 +135,61 @@ public class SessionTests
         }
         return lines;
     }
+
+    // T5. 받은 줄을 순서대로 넘긴다. \r\n도 한 줄로 끊긴다 (ICD 2장).
+    [Fact]
+    public async Task Receive_loop_delivers_lines_in_order()
+    {
+        using var cts = new CancellationTokenSource(Timeout);
+        await using var conn = await LoopbackConnection.CreateAsync(cts.Token);
+        await using var session = new Session(conn.ServerSide.GetStream());
+        var received = new List<string>();
+
+        var loop = session.RunReceiveLoopAsync(line =>
+        {
+            received.Add(line);
+            return Task.CompletedTask;
+        }, cts.Token);
+
+        await conn.ClientSide.GetStream().WriteAsync(Encoding.ASCII.GetBytes("A\nB\r\nC\n"), cts.Token);
+        conn.ClientSide.Dispose();          // 상대가 닫아야 루프가 끝난다
+        await loop.WaitAsync(Timeout);
+
+        Assert.Equal(["A", "B", "C"], received);
+    }
+
+    // T6. 상대가 닫으면(EOF) 루프가 끝나고 Closed가 취소된다.
+    [Fact]
+    public async Task Receive_loop_ends_when_peer_closes()
+    {
+        using var cts = new CancellationTokenSource(Timeout);
+        await using var conn = await LoopbackConnection.CreateAsync(cts.Token);
+        await using var session = new Session(conn.ServerSide.GetStream());
+
+        var loop = session.RunReceiveLoopAsync(_ => Task.CompletedTask, cts.Token);
+        conn.ClientSide.Dispose();
+
+        var ex = await Record.ExceptionAsync(() => loop.WaitAsync(Timeout));
+
+        Assert.Null(ex);                                  // TimeoutException이면 EOF를 못 알아챈 것
+        Assert.True(session.Closed.IsCancellationRequested);
+    }
+
+    // T7. 취소하면 예외 없이 끝나고 Closed가 취소된다.
+    [Fact]
+    public async Task Receive_loop_stops_on_cancel_without_throwing()
+    {
+        using var cts = new CancellationTokenSource(Timeout);
+        await using var conn = await LoopbackConnection.CreateAsync(cts.Token);
+        await using var session = new Session(conn.ServerSide.GetStream());
+        using var stop = new CancellationTokenSource();
+
+        var loop = session.RunReceiveLoopAsync(_ => Task.CompletedTask, stop.Token);
+        stop.Cancel();                                    // 상대는 연결을 열어 둔 채
+
+        var ex = await Record.ExceptionAsync(() => loop.WaitAsync(Timeout));
+
+        Assert.Null(ex);
+        Assert.True(session.Closed.IsCancellationRequested);
+    }
 }
