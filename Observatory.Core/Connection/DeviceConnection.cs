@@ -77,10 +77,9 @@ public sealed class DeviceConnection
             finalState = ConnectionState.Faulted;
             reason = "connect timeout";
         }
-        catch (IOException ex)      // 통신 중 끊김
+        catch (IOException ex)                               // 읽는 도중 끊김
         {
-            finalState = ConnectionState.Faulted;
-            reason = $"connection lost: {ex.Message}";   // 문구는 원래 것으로
+            reason = $"disconnected: {ex.Message}";
         }
         catch (SocketException ex)                           // 접속 자체가 실패
         {
