@@ -32,10 +32,29 @@ public sealed class DeviceConnection
             // 3: TcpClient 생성 + ConnectAsync(host, port, ct)
             using var client = new TcpClient();
             await client.ConnectAsync(host, port, ct);      // 여기서 실패하면 SocketException
+
+
+            // 5: NetworkStream → StreamReader (// ICD 프레이밍: LF 종단, CR 제거 → ReadLineAsync 동작과 일치)
+            var stream = client.GetStream();
+            using var reader = new StreamReader(stream, Encoding.ASCII);
+
+            await _writeLock.WaitAsync(ct);
+            try
+            {
+                _writer = new StreamWriter(stream, Encoding.ASCII, leaveOpen: true)
+                {
+                    NewLine = "\n",
+                    AutoFlush = false
+                };
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
+
             // 4: SetState(Connected)
             SetState(ConnectionState.Connected);
-            // 5: NetworkStream → StreamReader (// ICD 프레이밍: LF 종단, CR 제거 → ReadLineAsync 동작과 일치)
-            using var reader = new StreamReader(client.GetStream(), Encoding.ASCII);
+
             // 6: while 루프에서 ReadLineAsync → null이면 break
             while (true)
             {
@@ -79,9 +98,24 @@ public sealed class DeviceConnection
             reason = $"unexpected error: {ex.GetType().Name}: {ex.Message}";
             throw;
         }
-        finally  // 한계 : SetState에서 예외를 던지면 진행 중이던 원래 예외를 덮어씀.
+        finally
         {
-            SetState(finalState, reason);   // 종료 통지는 여기 한 곳에서만
+            await _writeLock.WaitAsync(CancellationToken.None);
+            try
+            {
+                _writer?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                // 이미 끊긴 연결이라 무시
+            }
+            finally
+            {
+                _writer = null;
+                _writeLock.Release();       // 반납
+            }
+
+            SetState(finalState, reason);
         }
     }
 
@@ -98,5 +132,38 @@ public sealed class DeviceConnection
         //?.Invoke는 구독자가 없으면 그냥 무시하고 넘어감. 예외 없음
         // <=> if (LineReceived != null) LineReceived(line);
         StateChanged?.Invoke(s, reason);
+    }
+
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private StreamWriter? _writer;              // 연결된 동안만 값이 있다. _writeLock 안에서만 읽고 쓴다
+
+    /// ICD 2장: ASCII, 줄 끝 LF. 연결 전이거나 정리된 뒤면 InvalidOperationException, 끊기는 도중이면 IOException.
+    public async Task SendLineAsync(string line, CancellationToken ct)
+    {
+        if (line.Contains('\r') || line.Contains('\n'))
+        {
+            throw new ArgumentException("Line must not contain CR or LF.", nameof(line));
+        }
+
+        await _writeLock.WaitAsync(ct);
+
+        try
+        {
+            if (_writer == null)
+            {
+                throw new InvalidOperationException("Not connected.");
+            }
+
+            await _writer.WriteLineAsync(line.AsMemory(), ct);
+            await _writer.FlushAsync(ct);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            throw new IOException("Failed to write line.", ex);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 }
